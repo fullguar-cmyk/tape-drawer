@@ -7,7 +7,7 @@ const media=document.querySelector('video,audio'), make=(t,p)=>Object.assign(doc
 const style=make('style',{textContent:`#viz{position:fixed;inset:0;z-index:20;background:#000;color:#fff;display:none}#viz.open{display:block}
 #viz canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#viz canvas[hidden]{display:none}
 #viz div{position:absolute;left:0;right:0;bottom:0;padding:40px 16px max(16px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:linear-gradient(#0000,#000c);transition:opacity .4s}
-#viz.idle div{opacity:0}#viz.idle{cursor:none}#viz div:focus-within{opacity:1}
+#viz.back{z-index:19}#viz.back div{display:none}#viz.idle div{opacity:0}#viz.idle{cursor:none}#viz div:focus-within{opacity:1}
 #viz p{flex:1 1 100%;margin:0;font-weight:700;font-size:20px;text-shadow:0 1px 6px #000}
 #viz p span{display:block;font-weight:500;font-size:16px}
 #viz button{height:48px;padding:0 16px;border:0;border-radius:6px;background:#fff;color:#22131f;font:inherit;font-weight:700;cursor:pointer}`});
@@ -21,7 +21,7 @@ const open=btn('Visualizer',show);$('keys').append(open);
 let ctx, src, ear, viz, looks, names, worlds, worldNames, world=-1, type=0, shown=-1, ask=0, frame, idle, loading, picked, last=0, changed=0;
 const script=s=>new Promise((ok,no)=>document.head.append(make('script',{src:'https://cdn.jsdelivr.net/npm/'+s,onload:ok,onerror:no})));
 const lib=n=>window[n].default||window[n], isOpen=()=>box.classList.contains('open'), any=n=>Math.floor(Math.random()*n);
-const size=()=>{const k=Math.min(devicePixelRatio||1,1600/Math.max(innerWidth,innerHeight)),w=Math.round(innerWidth*k),h=Math.round(innerHeight*k);
+const size=()=>{const k=Math.min(devicePixelRatio||1,(back?[960,640,440][load]:1600)/Math.max(innerWidth,innerHeight)),w=Math.round(innerWidth*k),h=Math.round(innerHeight*k);
 if(viz){flat.width=w;flat.height=h;viz.setRendererSize(w,h)}worlds?.size(w,h)};
 // What the music is doing right now: levels from 0 to 1, and a pulse on each beat
 const FFT=new Uint8Array(512), a={t:0,dt:0,bass:0,mid:0,high:0,beat:0,hit:false,bars:new Uint8Array(64),pace:matchMedia('(prefers-reduced-motion:reduce)').matches?.35:1};
@@ -41,7 +41,7 @@ if(type===2){if(worlds){world=(world+1)%worldNames.length;worlds.set(world)}}
 else if(viz)viz.loadPreset(looks[names[any(names.length)]],blend);
 tell()}
 function draw(ms){
-frame=requestAnimationFrame(draw);listen(ms);
+frame=requestAnimationFrame(draw);if(back&&!due(ms))return;listen(ms);
 if(shown===2)worlds.render(a);else if(shown>=0)viz.render();
 const age=ms-changed;
 if(shown===1&&!media.paused&&(a.hit&&age>4000||age>14000))look(.7);
@@ -62,7 +62,7 @@ const sync=()=>{playB.textContent=media.paused?'Play':'Pause';tell();if(ctx&&!me
 async function show(){
 if(loading)return;loading=true;open.textContent='Loading…';const msg=$('msg');msg.textContent='';
 try{
-if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();src=ctx.createMediaElementSource(media);src.connect(ctx.destination);ear=ctx.createAnalyser();ear.fftSize=1024;ear.smoothingTimeConstant=.6;src.connect(ear)}
+plug();
 ctx.resume();if(media.paused)media.play().catch(()=>{});
 if(picked!==media.currentSrc||shown<0)await surprise();
 box.classList.add('open');document.body.style.overflow='hidden';size();cancelAnimationFrame(frame);frame=requestAnimationFrame(draw);wake();playB.focus({preventScroll:true});playB.blur()
@@ -73,6 +73,6 @@ function close(){cancelAnimationFrame(frame);clearTimeout(idle);box.classList.re
 open.title='Contains flashing lights';
 const note=make('p',{textContent:'The visualizer has flashing lights.'});note.style.cssText='font-size:15px;margin-top:10px;color:#d9c6d2';$('keys').after(note);
 flat.onclick=deep.onclick=()=>{look(1.5);wake()};box.onpointermove=wake;
-addEventListener('resize',size);addEventListener('keydown',e=>{if(!isOpen())return;wake();if(e.key==='Escape')close()});
-for(const e of['play','pause','loadedmetadata'])media.addEventListener(e,sync);
+addEventListener('resize',size);addEventListener('keydown',e=>{if(!isOpen()||back)return;wake();if(e.key==='Escape')close()});
+for(const e of['play','pause','loadedmetadata'])media.addEventListener(e,sync); let back=false, load=0, slow=16, tick=0, began=0; function plug(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();src=ctx.createMediaElementSource(media);src.connect(ctx.destination);ear=ctx.createAnalyser();ear.fftSize=1024;ear.smoothingTimeConstant=.6;src.connect(ear)}ctx.resume()} function due(ms){const gap=ms-tick;tick=ms;if(gap<250)slow+=(gap-slow)*.03;if(slow>28&&ms-began>2500&&load<2){load++;slow=16;began=ms;size()}return ms-last>=[26,44,90][load]} window.visuals={lag:()=>ctx?Math.min(.5,ctx.outputLatency||ctx.baseLatency||0):0,next:()=>use((type+1)%3).catch(()=>{}),async start(){if(loading)throw 0;loading=back=true;try{plug();await surprise();box.classList.add('open','back');size();cancelAnimationFrame(frame);slow=16;began=performance.now();frame=requestAnimationFrame(draw)}catch(e){back=false;throw e}finally{loading=false}},stop(){if(!back)return;back=false;cancelAnimationFrame(frame);clearTimeout(idle);box.classList.remove('open','back')}};
 }
