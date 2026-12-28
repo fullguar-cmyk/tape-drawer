@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>The tape drawer</title>
+<title>The tape drawer</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#ffc91f">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Figtree:wght@500;700&display=swap">
 <style>
 :root{color-scheme:light;--y:#ffc91f;--ink:#22131f;--red:#e8372c}
@@ -95,13 +95,13 @@ const key=s=>s.u.split('/').pop(), dec=x=>{try{return decodeURIComponent(x)}catc
   $('count').textContent=q?c+' of '+songs.length+' songs':songs.length+(songs.length===1?' song':' songs');state()}
 async function find(){
   let saved={};try{saved=JSON.parse(localStorage.getItem('tapes'))||{}}catch{}
-  let failed=0;
+  let failed=0, size={};
   for(const f of FOLDERS)try{const r=await fetch(`https://api.github.com/repos/${USER}/${f}/contents/`);if(!r.ok)throw 0;
-    saved[f]=(await r.json()).filter(x=>x.type==='file'&&TYPES.test(x.name)).map(x=>x.name)}catch{failed++}
+    saved[f]=(await r.json()).filter(x=>x.type==='file'&&TYPES.test(x.name)).map(x=>(size[x.name]=x.size,x.name))}catch{failed++}
   try{localStorage.setItem('tapes',JSON.stringify(saved))}catch{}
-  songs=FOLDERS.flatMap(f=>(saved[f]||[]).map(x=>({t:title(x),u:`/${f}/${encodeURIComponent(x)}`}))).sort((a,b)=>a.t.localeCompare(b.t,undefined,{numeric:true}));
-  draw();const w=at();if(songs.length)load(Math.max(0,w),false);if(w<0&&location.hash)$('msg').textContent='That song isn’t in the drawer any more.'; onhashchange=()=>{const i=at();if(i>=0&&i!==n)load(i,!v.paused)};
-  if(failed)$('msg').textContent='The full song list couldn’t load. Try again in a few minutes.'}
+  songs=FOLDERS.flatMap(f=>(saved[f]||[]).map(x=>({t:title(x),u:`/${f}/${encodeURIComponent(x)}`,b:size[x]}))).sort((a,b)=>a.t.localeCompare(b.t,undefined,{numeric:true}));
+  if(!navigator.onLine)try{const have=new Set((await(await caches.open('songs')).keys()).map(r=>r.url));songs=songs.filter(s=>have.has(new URL(s.u,location).href))}catch{} draw();window.tapes=songs;dispatchEvent(new Event('tapes'));const w=at();if(songs.length)load(Math.max(0,w),false);if(w<0&&location.hash)$('msg').textContent='That song isn’t in the drawer any more.'; onhashchange=()=>{const i=at();if(i>=0&&i!==n)load(i,!v.paused)};
+  if(failed)$('msg').textContent=!navigator.onLine?(songs.length?'You’re offline. Your saved songs still play.':'You’re offline, and no songs are saved on this device yet.'):'The full song list couldn’t load. Try again in a few minutes.'}
 $('play').onclick=()=>v.paused?go():v.pause();$('next').onclick=()=>step(1);
 $('prev').onclick=()=>v.currentTime>4?(v.currentTime=0):step(-1);
 $('shuf').onclick=()=>press('shuf',!isOn('shuf'));$('rep').onclick=()=>{press('rep',!isOn('rep'));v.loop=isOn('rep')};
@@ -114,5 +114,5 @@ if('mediaSession'in navigator)for(const[k,f]of[['nexttrack',()=>step(1)],['previ
 $('tape').innerHTML=tape('The tape drawer');find();
 }
 </script>
-<script src="viz.js"></script></body>
+<script src="viz.js"></script><script src="offline.js"></script></body>
 </html>
