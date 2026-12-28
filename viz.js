@@ -1,44 +1,78 @@
-// Full-screen visualizer: Butterchurn (MilkDrop for the web, MIT licence) by Jordan Berg
+// Full-screen visualizers. Trippy and Beat use Butterchurn (MilkDrop for the web, MIT licence) by Jordan Berg. 3D worlds are in worlds.js
 {
 const LIBS=['butterchurn@2.6.7/lib/butterchurn.min.js','butterchurn-presets@2.4.7/lib/butterchurnPresets.min.js'];
-const media=document.querySelector('video,audio'), make=(t,p)=>Object.assign(document.createElement(t),p);
+const MORE=['butterchurnPresetsExtra','butterchurnPresetsExtra2','butterchurnPresetsMD1'];
+const TYPES=['Trippy','Beat','3D world'];
+const media=document.querySelector('video,audio'), make=(t,p)=>Object.assign(document.createElement(t),p), $=i=>document.getElementById(i);
 const style=make('style',{textContent:`#viz{position:fixed;inset:0;z-index:20;background:#000;color:#fff;display:none}#viz.open{display:block}
-#viz canvas{width:100%;height:100%;display:block}
+#viz canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#viz canvas[hidden]{display:none}
 #viz div{position:absolute;left:0;right:0;bottom:0;padding:40px 16px max(16px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:linear-gradient(#0000,#000c);transition:opacity .4s}
 #viz.idle div{opacity:0}#viz.idle{cursor:none}#viz div:focus-within{opacity:1}
 #viz p{flex:1 1 100%;margin:0;font-weight:700;font-size:20px;text-shadow:0 1px 6px #000}
+#viz p span{display:block;font-weight:500;font-size:16px}
 #viz button{height:48px;padding:0 16px;border:0;border-radius:6px;background:#fff;color:#22131f;font:inherit;font-weight:700;cursor:pointer}`});
-const box=make('section',{id:'viz'}), canvas=make('canvas',{}), bar=make('div',{}), label=make('p',{});
-box.setAttribute('aria-label','Visualizer');
+const box=make('section',{id:'viz'}), flat=make('canvas',{}), deep=make('canvas',{hidden:true}), bar=make('div',{}), label=make('p',{}), song=make('b',{}), kind=make('span',{});
+box.setAttribute('aria-label','Visualizer');label.append(song,kind);
 const btn=(t,f)=>{const b=make('button',{textContent:t,type:'button'});b.onclick=e=>{e.stopPropagation();f()};return b};
 const playB=btn('Pause',()=>media.paused?media.play():media.pause());
-bar.append(label,playB,btn('Next song',()=>document.getElementById('next').click()),btn('New look',()=>look(1.5)),btn('Full screen',()=>document.fullscreenElement?document.exitFullscreen():box.requestFullscreen?.().catch(()=>{})),btn('Close',()=>close()));
-box.append(canvas,bar);document.head.append(style);document.body.append(box);
-const open=btn('Visualizer',show);document.getElementById('keys').append(open);
-let ctx, viz, looks, names, frame, idle, lookTimer, loading;
+bar.append(label,playB,btn('Next song',()=>$('next').click()),btn('New look',()=>look(1.5)),btn('Switch visualizer',()=>use((type+1)%3)),btn('Full screen',()=>document.fullscreenElement?document.exitFullscreen():box.requestFullscreen?.().catch(()=>{})),btn('Close',()=>close()));
+box.append(flat,deep,bar);document.head.append(style);document.body.append(box);
+const open=btn('Visualizer',show);$('keys').append(open);
+let ctx, src, ear, viz, looks, names, worlds, worldNames, world=-1, type=0, shown=-1, ask=0, frame, idle, loading, picked, last=0, changed=0;
 const script=s=>new Promise((ok,no)=>document.head.append(make('script',{src:'https://cdn.jsdelivr.net/npm/'+s,onload:ok,onerror:no})));
-const lib=n=>window[n].default||window[n];
-const size=()=>{if(!viz)return;const k=Math.min(devicePixelRatio||1,1600/Math.max(innerWidth,innerHeight));canvas.width=innerWidth*k;canvas.height=innerHeight*k;viz.setRendererSize(canvas.width,canvas.height)};
-function look(blend){if(!viz)return;viz.loadPreset(looks[names[Math.floor(Math.random()*names.length)]],blend);clearTimeout(lookTimer);lookTimer=setTimeout(()=>look(3),25000)}
+const lib=n=>window[n].default||window[n], isOpen=()=>box.classList.contains('open'), any=n=>Math.floor(Math.random()*n);
+const size=()=>{const k=Math.min(devicePixelRatio||1,1600/Math.max(innerWidth,innerHeight)),w=Math.round(innerWidth*k),h=Math.round(innerHeight*k);
+if(viz){flat.width=w;flat.height=h;viz.setRendererSize(w,h)}worlds?.size(w,h)};
+// What the music is doing right now: levels from 0 to 1, and a pulse on each beat
+const FFT=new Uint8Array(512), a={t:0,dt:0,bass:0,mid:0,high:0,beat:0,hit:false,bars:new Uint8Array(64),pace:matchMedia('(prefers-reduced-motion:reduce)').matches?.35:1};
+let avg=0, top=.3, before=0, lastHit=0;
+const mean=(f,t)=>{let s=0;for(let i=f;i<t;i++)s+=FFT[i];return s/(t-f)/255};
+function listen(ms){
+a.dt=Math.min(.05,(ms-last)/1000||0);last=ms;a.t+=a.dt*a.pace;ear.getByteFrequencyData(FFT);
+const low=mean(1,6);avg+=(low-avg)*Math.min(1,a.dt*1.6);top=Math.max(.25,low,top-a.dt*.03);
+a.hit=low>avg*1.08&&low-before>.012&&low>.2&&ms-lastHit>360;before+=(low-before)*.5;if(a.hit)lastHit=ms;
+a.beat=a.hit?1:a.beat*Math.exp(-a.dt*5);
+const ease=(k,v)=>a[k]+=(v-a[k])*Math.min(1,a.dt*9);ease('bass',Math.pow(low/top,2)*(low>.05));ease('mid',mean(8,60));ease('high',Math.min(1,mean(70,260)*1.8));
+for(let i=0;i<64;i++){const f=Math.floor(1+Math.pow(i/63,2)*300),v=Math.pow(FFT[f]/255,1.7)*(.85+i/110)*255;a.bars[i]=Math.min(255,v)}}
+const tell=()=>{song.textContent=$('now').textContent;kind.textContent=type===2?'3D world: '+(worldNames?.[world]||''):type===1?'Beat: changes when the music hits':'Trippy'};
+function look(blend){
+changed=performance.now();
+if(type===2){if(worlds){world=(world+1)%worldNames.length;worlds.set(world)}}
+else if(viz)viz.loadPreset(looks[names[any(names.length)]],blend);
+tell()}
+function draw(ms){
+frame=requestAnimationFrame(draw);listen(ms);
+if(shown===2)worlds.render(a);else if(shown>=0)viz.render();
+const age=ms-changed;
+if(shown===1&&!media.paused&&(a.hit&&age>4000||age>14000))look(.7);
+else if(shown===0&&age>25000)look(3)}
+async function ready(t){
+if(t===2){if(!worlds){const m=await import('./worlds.js');worlds=m.create(deep);worldNames=m.names;world=any(worldNames.length)-1}}
+else if(!viz){if(!window.butterchurn)await script(LIBS[0]);if(!window.butterchurnPresets)await script(LIBS[1]);
+if(!flat.getContext('webgl2'))throw 0;looks=lib('butterchurnPresets').getPresets();names=Object.keys(looks);
+viz=lib('butterchurn').createVisualizer(ctx,flat,{width:800,height:600});viz.connectAudio(src);more()}
+size()}
+// Switch type. If one can't load, the other takes over
+async function use(t){
+const me=++ask;try{await ready(t)}catch{t=t===2?0:2;await ready(t)}
+if(me!==ask)return;type=t;look(0);shown=t;flat.hidden=t===2;deep.hidden=t!==2;wake()}
+const surprise=()=>{picked=media.currentSrc;return use(any(3))};
 const wake=()=>{box.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>box.classList.add('idle'),4000)};
-const sync=()=>{playB.textContent=media.paused?'Play':'Pause';label.textContent=document.getElementById('now').textContent;if(ctx&&!media.paused)ctx.resume()};
-const draw=()=>{viz.render();frame=requestAnimationFrame(draw)};
+const sync=()=>{playB.textContent=media.paused?'Play':'Pause';tell();if(ctx&&!media.paused)ctx.resume();if(isOpen()&&!loading&&picked!==media.currentSrc)surprise().catch(()=>{})};
 async function show(){
-  if(loading)return;loading=true;open.textContent='Loading…';const msg=document.getElementById('msg');msg.textContent='';
-  try{
-    if(!window.butterchurn)await script(LIBS[0]);if(!window.butterchurnPresets)await script(LIBS[1]);
-    if(!canvas.getContext('webgl2'))throw 0;
-    if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();const src=ctx.createMediaElementSource(media);src.connect(ctx.destination);
-      looks=lib('butterchurnPresets').getPresets();names=Object.keys(looks);
-      viz=lib('butterchurn').createVisualizer(ctx,canvas,{width:800,height:600});viz.connectAudio(src)}
-    ctx.resume();box.classList.add('open');document.body.style.overflow='hidden';size();look(0);cancelAnimationFrame(frame);draw();
-    if(media.paused)media.play().catch(()=>{});sync();wake();playB.focus({preventScroll:true});playB.blur();
-  }catch{msg.textContent='The visualizer couldn’t start in this browser. The songs still play as usual.'}
-  open.textContent='Visualizer';loading=false;more()} async function more(){if(more.done||!looks)return;more.done=1;for(const g of['butterchurnPresetsExtra','butterchurnPresetsExtra2','butterchurnPresetsMD1'])try{await script('butterchurn-presets@2.4.7/lib/'+g+'.min.js');Object.assign(looks,lib(g).getPresets());names=Object.keys(looks)}catch{}}
-function close(){cancelAnimationFrame(frame);clearTimeout(lookTimer);clearTimeout(idle);box.classList.remove('open');document.body.style.overflow='';if(document.fullscreenElement)document.exitFullscreen();open.focus()}
+if(loading)return;loading=true;open.textContent='Loading…';const msg=$('msg');msg.textContent='';
+try{
+if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();src=ctx.createMediaElementSource(media);src.connect(ctx.destination);ear=ctx.createAnalyser();ear.fftSize=1024;ear.smoothingTimeConstant=.6;src.connect(ear)}
+ctx.resume();if(media.paused)media.play().catch(()=>{});
+if(picked!==media.currentSrc||shown<0)await surprise();
+box.classList.add('open');document.body.style.overflow='hidden';size();cancelAnimationFrame(frame);frame=requestAnimationFrame(draw);wake();playB.focus({preventScroll:true});playB.blur()
+}catch{msg.textContent='The visualizer couldn’t start in this browser. The songs still play as usual.'}
+open.textContent='Visualizer';loading=false;sync()}
+async function more(){for(const g of MORE)try{await script('butterchurn-presets@2.4.7/lib/'+g+'.min.js');Object.assign(looks,lib(g).getPresets());names=Object.keys(looks)}catch{}}
+function close(){cancelAnimationFrame(frame);clearTimeout(idle);box.classList.remove('open');document.body.style.overflow='';if(document.fullscreenElement)document.exitFullscreen();open.focus()}
 open.title='Contains flashing lights';
-const note=make('p',{textContent:'The visualizer has flashing lights.'});note.style.cssText='font-size:15px;margin-top:10px;color:#d9c6d2';document.getElementById('keys').after(note);
-canvas.onclick=()=>{look(1.5);wake()};box.onpointermove=wake;
-addEventListener('resize',size);addEventListener('keydown',e=>{if(!box.classList.contains('open'))return;wake();if(e.key==='Escape')close()});
+const note=make('p',{textContent:'The visualizer has flashing lights.'});note.style.cssText='font-size:15px;margin-top:10px;color:#d9c6d2';$('keys').after(note);
+flat.onclick=deep.onclick=()=>{look(1.5);wake()};box.onpointermove=wake;
+addEventListener('resize',size);addEventListener('keydown',e=>{if(!isOpen())return;wake();if(e.key==='Escape')close()});
 for(const e of['play','pause','loadedmetadata'])media.addEventListener(e,sync);
 }
