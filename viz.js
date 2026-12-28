@@ -44,7 +44,7 @@ function draw(ms){
 frame=requestAnimationFrame(draw);if(back&&!due(ms))return;listen(ms);
 if(shown===2)worlds.render(a);else if(shown>=0)viz.render();
 const age=ms-changed;
-if(shown===1&&!media.paused&&(a.hit&&age>4000||age>14000))look(.7);
+if(shown===1&&!media.paused&&(a.hit&&age>(back?12000:4000)||age>(back?30000:14000)))look(.7);
 else if(shown===0&&age>25000)look(3)}
 async function ready(t){
 if(t===2){if(!worlds){const m=await import('./worlds.js');worlds=m.create(deep);worldNames=m.names;world=any(worldNames.length)-1}}
