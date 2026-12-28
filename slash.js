@@ -1,7 +1,7 @@
 // The 3D part of the Slash game, drawn with three.js (MIT licence)
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js';
 export function create(canvas,COL){
-const gl=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'}), s=new T.Scene(), cam=new T.PerspectiveCamera(60,1,.1,140), SKY='#1b0d2b', SPEED=20;
+const gl=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'}), s=new T.Scene(), cam=new T.PerspectiveCamera(60,1,.1,140), SKY='#1b0d2b', SPEED=20;
 s.background=new T.Color(SKY);s.fog=new T.Fog(SKY,18,62);cam.position.set(0,1.9,7);cam.lookAt(0,1.7,0);
 const basic=(color,o)=>new T.MeshBasicMaterial({color,...o});
 // Block fronts: an arrow, or a dot for any direction
@@ -11,7 +11,7 @@ const skin=(c,d)=>[sides[c],sides[c],tops[c],sides[c],fronts[c][d+1],sides[c]];
 const pool=Array.from({length:40},()=>{const m=new T.Mesh(cube,skin(0,-1));m.visible=false;s.add(m);return m});
 const bits=Array.from({length:24},()=>{const m=new T.Mesh(half,tops[0]);m.visible=false;m.life=0;s.add(m);return m});let turn=0;
 // The road, moving lines on it, and towers that rise with the music
-const road=new T.Mesh(new T.PlaneGeometry(5.6,90),basic('#2c1740'));road.rotation.x=-Math.PI/2;road.position.set(0,-.75,-38);s.add(road);
+const road=new T.Mesh(new T.PlaneGeometry(5.6,90),basic('#2c1740',{transparent:true}));road.rotation.x=-Math.PI/2;road.position.set(0,-.75,-38);s.add(road);
 for(const x of[-2.8,2.8]){const e=new T.Mesh(new T.BoxGeometry(.08,.08,90),basic('#ffc91f'));e.position.set(x,-.72,-38);s.add(e)}
 const lines=new T.InstancedMesh(new T.BoxGeometry(5.6,.02,.07),basic('#7a4fb0'),22), towers=new T.InstancedMesh(new T.BoxGeometry(1.5,1,1.5),basic('#fff'),52), d=new T.Object3D(), pal=['#7a3fd0','#2447d8','#ff8fb8','#e8372c'];
 lines.frustumCulled=towers.frustumCulled=false;for(let i=0;i<52;i++)towers.setColorAt(i,new T.Color(pal[(i*7+(i>>2))%4]).multiplyScalar(.42));s.add(lines,towers);
@@ -19,7 +19,7 @@ const place=(n,t,o)=>o.set((n.c-1.5)*1.22,.1+n.y*1.35,-(n.t-t)*SPEED);
 const v=new T.Vector3(), q=new T.Vector3();let W=1,H=1,was=0,beat=0;
 return{
 size(w,h){W=w;H=h;gl.setPixelRatio(Math.min(devicePixelRatio||1,1.75));gl.setSize(w,h,false);cam.aspect=w/h;cam.fov=Math.max(48,2*Math.atan(.43/cam.aspect)*180/Math.PI);cam.updateProjectionMatrix()},
-reset(){for(const b of bits)b.visible=false;was=0},
+reset(see){for(const b of bits)b.visible=false;was=0;s.background=see?null:new T.Color(SKY);s.fog.near=see?1e5:18;s.fog.far=see?1e6:62;towers.visible=!see;road.material.opacity=see?.72:1},
 // Where a block is on the screen. Late and early blocks are judged at the front
 where(n,t){place(n,t,v);v.z=Math.max(-2.5,Math.min(1.5,v.z))+.5;q.copy(v);q.x+=.5;v.project(cam);q.project(cam);return{x:(v.x+1)/2*W,y:(1-v.y)/2*H,r:Math.max(34,(q.x-v.x)/2*W*1.5)}},
 cut(n,dx,dy){for(const k of[-1,1]){const b=bits[turn++%24];b.material=k<0?tops[n.c]:sides[n.c];place(n,n.hit,b.position);b.position.z=Math.min(1.5,b.position.z);b.rotation.set(0,0,Math.atan2(dy,dx));b.position.x-=dy*k*.26;b.position.y+=dx*k*.26;b.go=[-dy*k*3.2+dx*1.5,dx*k*3.2+dy*1.5+1,k*3];b.life=.55;b.visible=true;b.scale.setScalar(1)}},
