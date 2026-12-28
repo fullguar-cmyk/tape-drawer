@@ -34,7 +34,7 @@ async function show(){
     ctx.resume();box.classList.add('open');document.body.style.overflow='hidden';size();look(0);cancelAnimationFrame(frame);draw();
     if(media.paused)media.play().catch(()=>{});sync();wake();playB.focus({preventScroll:true});playB.blur();
   }catch{msg.textContent='The visualizer couldn’t start in this browser. The songs still play as usual.'}
-  open.textContent='Visualizer';loading=false}
+  open.textContent='Visualizer';loading=false;more()} async function more(){if(more.done||!looks)return;more.done=1;for(const g of['butterchurnPresetsExtra','butterchurnPresetsExtra2','butterchurnPresetsMD1'])try{await script('butterchurn-presets@2.4.7/lib/'+g+'.min.js');Object.assign(looks,lib(g).getPresets());names=Object.keys(looks)}catch{}}
 function close(){cancelAnimationFrame(frame);clearTimeout(lookTimer);clearTimeout(idle);box.classList.remove('open');document.body.style.overflow='';if(document.fullscreenElement)document.exitFullscreen();open.focus()}
 open.title='Contains flashing lights';
 const note=make('p',{textContent:'The visualizer has flashing lights.'});note.style.cssText='font-size:15px;margin-top:10px;color:#d9c6d2';document.getElementById('keys').after(note);
