@@ -1,8 +1,8 @@
-// Full-screen visualizers. Trippy and Beat use Butterchurn (MilkDrop for the web, MIT licence) by Jordan Berg. 3D worlds are in worlds.js
+// Full-screen visualizers. Trippy and Beat use Butterchurn (MilkDrop for the web, MIT licence) by Jordan Berg. 3D worlds are in worlds.js, Mandelbrot is in fractal.js
 {
 const LIBS=['butterchurn@2.6.7/lib/butterchurn.min.js','butterchurn-presets@2.4.7/lib/butterchurnPresets.min.js'];
 const MORE=['butterchurnPresetsExtra','butterchurnPresetsExtra2','butterchurnPresetsMD1'];
-const TYPES=['Trippy','Beat','3D world'];
+const TYPES=4;
 const media=document.querySelector('video,audio'), make=(t,p)=>Object.assign(document.createElement(t),p), $=i=>document.getElementById(i);
 const style=make('style',{textContent:`#viz{position:fixed;inset:0;z-index:20;background:#000;color:#fff;display:none}#viz.open{display:block}
 #viz canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#viz canvas[hidden]{display:none}
@@ -15,48 +15,50 @@ const box=make('section',{id:'viz'}), flat=make('canvas',{}), deep=make('canvas'
 box.setAttribute('aria-label','Visualizer');label.append(song,kind);
 const btn=(t,f)=>{const b=make('button',{textContent:t,type:'button'});b.onclick=e=>{e.stopPropagation();f()};return b};
 const playB=btn('Pause',()=>media.paused?media.play():media.pause());
-bar.append(label,playB,btn('Next song',()=>$('next').click()),btn('New look',()=>look(1.5)),btn('Switch visualizer',()=>use((type+1)%3)),btn('Full screen',()=>document.fullscreenElement?document.exitFullscreen():box.requestFullscreen?.().catch(()=>{})),btn('Close',()=>close()));
+bar.append(label,playB,btn('Next song',()=>$('next').click()),btn('New look',()=>look(1.5)),btn('Switch visualizer',()=>use((type+1)%TYPES)),btn('Full screen',()=>document.fullscreenElement?document.exitFullscreen():box.requestFullscreen?.().catch(()=>{})),btn('Close',()=>close()));
 box.append(flat,deep,bar);document.head.append(style);document.body.append(box);
 const open=btn('Visualizer',show);$('keys').append(open);
-let ctx, src, ear, viz, looks, names, worlds, worldNames, world=-1, type=0, shown=-1, ask=0, frame, idle, loading, picked, last=0, changed=0;
+let dive=make('canvas',{hidden:true}), ctx, src, ear, viz, looks, names, worlds, worldNames, brot, place, world=-1, type=0, shown=-1, ask=0, frame, idle, loading, picked, last=0, changed=0;
 const script=s=>new Promise((ok,no)=>document.head.append(make('script',{src:'https://cdn.jsdelivr.net/npm/'+s,onload:ok,onerror:no})));
 const lib=n=>window[n].default||window[n], isOpen=()=>box.classList.contains('open'), any=n=>Math.floor(Math.random()*n);
 const size=()=>{const k=Math.min(devicePixelRatio||1,(back?[960,640,440][load]:1600)/Math.max(innerWidth,innerHeight)),w=Math.round(innerWidth*k),h=Math.round(innerHeight*k);
-if(viz){flat.width=w;flat.height=h;viz.setRendererSize(w,h)}worlds?.size(w,h)};
+if(viz){flat.width=w;flat.height=h;viz.setRendererSize(w,h)}worlds?.size(w,h);brot?.size(w,h)};
 // What the music is doing right now: levels from 0 to 1, and a pulse on each beat
 const FFT=new Uint8Array(512), a={t:0,dt:0,bass:0,mid:0,high:0,beat:0,hit:false,bars:new Uint8Array(64),pace:matchMedia('(prefers-reduced-motion:reduce)').matches?.35:1};
 let avg=0, top=.3, before=0, lastHit=0;
 const mean=(f,t)=>{let s=0;for(let i=f;i<t;i++)s+=FFT[i];return s/(t-f)/255};
 function listen(ms){
-a.dt=Math.min(.05,(ms-last)/1000||0);last=ms;a.t+=a.dt*a.pace;ear.getByteFrequencyData(FFT);
+a.dt=Math.min(.05,(ms-last)/1000||0);last=ms;a.t+=a.dt*a.pace;a.gap=back?slow/1000:a.dt;ear.getByteFrequencyData(FFT);
 const low=mean(1,6);avg+=(low-avg)*Math.min(1,a.dt*1.6);top=Math.max(.25,low,top-a.dt*.03);
 a.hit=low>avg*1.08&&low-before>.012&&low>.2&&ms-lastHit>360;before+=(low-before)*.5;if(a.hit)lastHit=ms;
 a.beat=a.hit?1:a.beat*Math.exp(-a.dt*5);
 const ease=(k,v)=>a[k]+=(v-a[k])*Math.min(1,a.dt*9);ease('bass',Math.pow(low/top,2)*(low>.05));ease('mid',mean(8,60));ease('high',Math.min(1,mean(70,260)*1.8));
 for(let i=0;i<64;i++){const f=Math.floor(1+Math.pow(i/63,2)*300),v=Math.pow(FFT[f]/255,1.7)*(.85+i/110)*255;a.bars[i]=Math.min(255,v)}}
-const tell=()=>{song.textContent=$('now').textContent;kind.textContent=type===2?'3D world: '+(worldNames?.[world]||''):type===1?'Beat: changes when the music hits':'Trippy'};
+const tell=()=>{song.textContent=$('now').textContent;kind.textContent=type===3?'Mandelbrot: '+(place||''):type===2?'3D world: '+(worldNames?.[world]||''):type===1?'Beat: changes when the music hits':'Trippy'};
 function look(blend){
 changed=performance.now();
 if(type===2){if(worlds){world=(world+1)%worldNames.length;worlds.set(world)}}
-else if(viz)viz.loadPreset(looks[names[any(names.length)]],blend);
+else if(type===3){if(shown===3)brot?.look()}else if(viz)viz.loadPreset(looks[names[any(names.length)]],blend);
 tell()}
 function draw(ms){
 frame=requestAnimationFrame(draw);if(back&&!due(ms))return;listen(ms);
-if(shown===2)worlds.render(a);else if(shown>=0)viz.render();
+if(shown===3){if(brot.dead){const c=make('canvas',{onclick:dive.onclick});dive.replaceWith(c);dive=c;brot=null;shown=-1;use(3).catch(()=>{});return}
+brot.render(a);if(place!==brot.name){place=brot.name;tell()}}else if(shown===2)worlds.render(a);else if(shown>=0)viz.render();
 const age=ms-changed;
 if(shown===1&&!media.paused&&(a.hit&&age>(back?12000:4000)||age>(back?30000:14000)))look(.7);
 else if(shown===0&&age>25000)look(3)}
 async function ready(t){
 if(t===2){if(!worlds){const m=await import('./worlds.js');worlds=m.create(deep);worldNames=m.names;world=any(worldNames.length)-1}}
+else if(t===3){if(!brot){const m=await import('./fractal.js');brot=m.create(dive);place=brot.name}}
 else if(!viz){if(!window.butterchurn)await script(LIBS[0]);if(!window.butterchurnPresets)await script(LIBS[1]);
 if(!flat.getContext('webgl2'))throw 0;looks=lib('butterchurnPresets').getPresets();names=Object.keys(looks);
 viz=lib('butterchurn').createVisualizer(ctx,flat,{width:800,height:600});viz.connectAudio(src);more()}
 size()}
 // Switch type. If one can't load, the other takes over
 async function use(t){
-const me=++ask;try{await ready(t)}catch{t=t===2?0:2;await ready(t)}
-if(me!==ask)return;type=t;look(0);shown=t;flat.hidden=t===2;deep.hidden=t!==2;wake()}
-const surprise=()=>{picked=media.currentSrc;return use(any(3))};
+const me=++ask;try{await ready(t)}catch{t=t>1?0:2;await ready(t)}
+if(me!==ask)return;type=t;look(0);shown=t;flat.hidden=t>1;deep.hidden=t!==2;dive.hidden=t!==3;wake()}
+const surprise=()=>{picked=media.currentSrc;return use(any(TYPES))};
 const wake=()=>{box.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>box.classList.add('idle'),4000)};
 const sync=()=>{playB.textContent=media.paused?'Play':'Pause';tell();if(ctx&&!media.paused)ctx.resume();if(isOpen()&&!loading&&picked!==media.currentSrc)surprise().catch(()=>{})};
 async function show(){
@@ -72,7 +74,7 @@ async function more(){for(const g of MORE)try{await script('butterchurn-presets@
 function close(){cancelAnimationFrame(frame);clearTimeout(idle);box.classList.remove('open');document.body.style.overflow='';if(document.fullscreenElement)document.exitFullscreen();open.focus()}
 open.title='Contains flashing lights';
 const note=make('p',{textContent:'The visualizer has flashing lights.'});note.style.cssText='font-size:15px;margin-top:10px;color:#d9c6d2';$('keys').after(note);
-flat.onclick=deep.onclick=()=>{look(1.5);wake()};box.onpointermove=wake;
-addEventListener('resize',size);addEventListener('keydown',e=>{if(!isOpen()||back)return;wake();if(e.key==='Escape')close()});
-for(const e of['play','pause','loadedmetadata'])media.addEventListener(e,sync); let back=false, load=0, slow=16, tick=0, began=0; function plug(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();src=ctx.createMediaElementSource(media);src.connect(ctx.destination);ear=ctx.createAnalyser();ear.fftSize=1024;ear.smoothingTimeConstant=.6;src.connect(ear)}ctx.resume()} function due(ms){const gap=ms-tick;tick=ms;if(gap<250)slow+=(gap-slow)*.03;if(slow>28&&ms-began>2500&&load<2){load++;slow=16;began=ms;size()}return ms-last>=[26,44,90][load]} window.visuals={lag:()=>ctx?Math.min(.5,ctx.outputLatency||ctx.baseLatency||0):0,next:()=>use((type+1)%3).catch(()=>{}),async start(){if(loading)throw 0;loading=back=true;try{plug();await surprise();box.classList.add('open','back');size();cancelAnimationFrame(frame);slow=16;began=performance.now();frame=requestAnimationFrame(draw)}catch(e){back=false;throw e}finally{loading=false}},stop(){if(!back)return;back=false;cancelAnimationFrame(frame);clearTimeout(idle);box.classList.remove('open','back')}};
+flat.onclick=deep.onclick=dive.onclick=()=>{look(1.5);wake()};box.onpointermove=wake;
+deep.after(dive);addEventListener('resize',size);addEventListener('keydown',e=>{if(!isOpen()||back)return;wake();if(e.key==='Escape')close()});
+for(const e of['play','pause','loadedmetadata'])media.addEventListener(e,sync); let back=false, load=0, slow=16, tick=0, began=0; function plug(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();src=ctx.createMediaElementSource(media);src.connect(ctx.destination);ear=ctx.createAnalyser();ear.fftSize=1024;ear.smoothingTimeConstant=.6;src.connect(ear)}ctx.resume()} function due(ms){const gap=ms-tick;tick=ms;if(gap<250)slow+=(gap-slow)*.03;if(slow>28&&ms-began>2500&&load<2){load++;slow=16;began=ms;size()}return ms-last>=[26,44,90][load]} window.visuals={lag:()=>ctx?Math.min(.5,ctx.outputLatency||ctx.baseLatency||0):0,next:()=>use((type+1)%TYPES).catch(()=>{}),async start(){if(loading)throw 0;loading=back=true;try{plug();await surprise();box.classList.add('open','back');size();cancelAnimationFrame(frame);slow=16;began=performance.now();frame=requestAnimationFrame(draw)}catch(e){back=false;throw e}finally{loading=false}},stop(){if(!back)return;back=false;cancelAnimationFrame(frame);clearTimeout(idle);box.classList.remove('open','back')}};
 }
