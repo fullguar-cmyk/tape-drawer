@@ -53,7 +53,7 @@ main{padding:30px 0 56px}
 <div><h2 id="now">Pick a tape</h2>
 <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in song">
 <div id="time"><span id="cur">0:00</span><span id="dur">0:00</span></div>
-<div id="keys"><button id="prev">Back</button><button id="play">Play</button><button id="next">Next</button><button id="shuf" aria-pressed="false">Shuffle</button><button id="rep" aria-pressed="false">Repeat</button></div>
+<div id="keys"><button id="prev">Back</button><button id="play">Play</button><button id="next">Next</button><button id="shuf" aria-pressed="false">Shuffle</button><button id="rep" aria-pressed="false">Repeat</button><button id="share">Share</button></div>
 <p id="msg" role="status"></p></div>
 </div></section>
 <main class="in"><div id="top"><p id="count">Opening the drawer…</p><input id="q" type="search" placeholder="Find a song" aria-label="Find a song"></div><ol id="list"></ol></main>
@@ -85,11 +85,11 @@ const state=()=>{$('play').textContent=v.paused?'Play':'Pause';$('deck').classLi
 const time=()=>{if(drag)return;$('cur').textContent=fmt(v.currentTime);$('dur').textContent=fmt(v.duration);$('seek').value=v.currentTime/v.duration*1000||0};
 const go=()=>v.play().catch(e=>{if(e.name==='NotAllowedError')$('msg').textContent='Press Play to start.'});
 function load(i,play){if(!songs.length)return;n=(i+songs.length)%songs.length;const s=songs[n];
-  $('deck').classList.remove('film');$('msg').textContent='';$('now').textContent=s.t;$('tape').innerHTML=tape(s.t);v.src=s.u;time();state();
+  share(s,$('share'));$('deck').classList.remove('film');$('msg').textContent='';$('now').textContent=s.t;$('tape').innerHTML=tape(s.t);v.src=s.u;time();state();
   if('mediaSession'in navigator&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:s.t});
   if(play)go()}
 const step=d=>{let i=n+d;if(isOn('shuf')&&songs.length>1)do i=Math.floor(Math.random()*songs.length);while(i===n);load(i,true)};
-const key=s=>s.u.split('/').pop(), dec=x=>{try{return decodeURIComponent(x)}catch{return x}}, at=()=>songs.findIndex(s=>dec(key(s))===dec(location.hash.slice(1))); const share=s=>{const b=document.createElement('button'),url=location.origin+location.pathname+'#'+key(s),say=x=>{b.textContent=x;b.setAttribute('aria-label',x+': '+s.t)};b.className='sh';say('Share');b.onclick=async()=>{if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:s.t,text:s.t,url})}catch(e){if(e.name==='AbortError')return} try{await navigator.clipboard.writeText(url);say('Link copied');setTimeout(()=>say('Share'),2000)}catch{prompt('Copy this link',url)}};return b}; function draw(){const q=$('q').value.trim().toLowerCase();$('list').textContent='';let c=0;
+const key=s=>s.u.split('/').pop(), dec=x=>{try{return decodeURIComponent(x)}catch{return x}}, at=()=>songs.findIndex(s=>dec(key(s))===dec(location.hash.slice(1))); const share=(s,b=document.createElement('button'))=>{const url=location.origin+location.pathname+'#'+key(s),say=x=>{b.textContent=x;b.setAttribute('aria-label',x+': '+s.t)};b.className='sh';say('Share');b.onclick=async()=>{if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:s.t,text:s.t,url})}catch(e){if(e.name==='AbortError')return} try{await navigator.clipboard.writeText(url);say('Link copied');setTimeout(()=>say('Share'),2000)}catch{prompt('Copy this link',url)}};return b}; function draw(){const q=$('q').value.trim().toLowerCase();$('list').textContent='';let c=0;
   songs.forEach((s,i)=>{if(!s.t.toLowerCase().includes(q))return;c++;const li=document.createElement('li'),b=document.createElement('button'),t=document.createElement('span');
     b.innerHTML=tape(s.t);t.textContent=s.t;b.append(t);b.dataset.i=i;b.onclick=()=>i===n?(v.paused?go():v.pause()):load(i,true);li.append(b,share(s));$('list').append(li)});
   $('count').textContent=q?c+' of '+songs.length+' songs':songs.length+(songs.length===1?' song':' songs');state()}
