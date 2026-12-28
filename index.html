@@ -41,7 +41,7 @@ main{padding:30px 0 56px}
 #list svg{margin-bottom:8px}
 #list button:hover svg{transform:translateY(-4px)}
 #list [aria-current=true]{color:#a3130b}
-#list span{overflow-wrap:anywhere}
+#list span{overflow-wrap:anywhere} #list .sh{width:auto;min-height:44px;font-weight:500;text-decoration:underline;text-underline-offset:4px}
 @media(max-width:700px){#deck .in{grid-template-columns:minmax(0,1fr)}#tape{width:min(300px,100%);margin:auto}#list{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 14px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
@@ -81,7 +81,7 @@ const tape=t=>{const h=hash(t),a=COL[h%8],b=COL[(h%8+1+(h>>>4)%7)%8],k=(h>>>8)%4
 let songs=[], n=-1, drag=false;
 const press=(b,s)=>$(b).setAttribute('aria-pressed',s), isOn=b=>$(b).getAttribute('aria-pressed')==='true';
 const state=()=>{$('play').textContent=v.paused?'Play':'Pause';$('deck').classList.toggle('on',!v.paused);
-  for(const b of $('list').querySelectorAll('button'))b.setAttribute('aria-current',+b.dataset.i===n)};
+  for(const b of $('list').querySelectorAll('[data-i]'))b.setAttribute('aria-current',+b.dataset.i===n)};
 const time=()=>{if(drag)return;$('cur').textContent=fmt(v.currentTime);$('dur').textContent=fmt(v.duration);$('seek').value=v.currentTime/v.duration*1000||0};
 const go=()=>v.play().catch(e=>{if(e.name==='NotAllowedError')$('msg').textContent='Press Play to start.'});
 function load(i,play){if(!songs.length)return;n=(i+songs.length)%songs.length;const s=songs[n];
@@ -89,9 +89,9 @@ function load(i,play){if(!songs.length)return;n=(i+songs.length)%songs.length;co
   if('mediaSession'in navigator&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:s.t});
   if(play)go()}
 const step=d=>{let i=n+d;if(isOn('shuf')&&songs.length>1)do i=Math.floor(Math.random()*songs.length);while(i===n);load(i,true)};
-function draw(){const q=$('q').value.trim().toLowerCase();$('list').textContent='';let c=0;
+const key=s=>s.u.split('/').pop(), dec=x=>{try{return decodeURIComponent(x)}catch{return x}}, at=()=>songs.findIndex(s=>dec(key(s))===dec(location.hash.slice(1))); const share=s=>{const b=document.createElement('button'),url=location.origin+location.pathname+'#'+key(s),say=x=>{b.textContent=x;b.setAttribute('aria-label',x+': '+s.t)};b.className='sh';say('Share');b.onclick=async()=>{if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:s.t,text:s.t,url})}catch(e){if(e.name==='AbortError')return} try{await navigator.clipboard.writeText(url);say('Link copied');setTimeout(()=>say('Share'),2000)}catch{prompt('Copy this link',url)}};return b}; function draw(){const q=$('q').value.trim().toLowerCase();$('list').textContent='';let c=0;
   songs.forEach((s,i)=>{if(!s.t.toLowerCase().includes(q))return;c++;const li=document.createElement('li'),b=document.createElement('button'),t=document.createElement('span');
-    b.innerHTML=tape(s.t);t.textContent=s.t;b.append(t);b.dataset.i=i;b.onclick=()=>i===n?(v.paused?go():v.pause()):load(i,true);li.append(b);$('list').append(li)});
+    b.innerHTML=tape(s.t);t.textContent=s.t;b.append(t);b.dataset.i=i;b.onclick=()=>i===n?(v.paused?go():v.pause()):load(i,true);li.append(b,share(s));$('list').append(li)});
   $('count').textContent=q?c+' of '+songs.length+' songs':songs.length+(songs.length===1?' song':' songs');state()}
 async function find(){
   let saved={};try{saved=JSON.parse(localStorage.getItem('tapes'))||{}}catch{}
@@ -100,7 +100,7 @@ async function find(){
     saved[f]=(await r.json()).filter(x=>x.type==='file'&&TYPES.test(x.name)).map(x=>x.name)}catch{failed++}
   try{localStorage.setItem('tapes',JSON.stringify(saved))}catch{}
   songs=FOLDERS.flatMap(f=>(saved[f]||[]).map(x=>({t:title(x),u:`/${f}/${encodeURIComponent(x)}`}))).sort((a,b)=>a.t.localeCompare(b.t,undefined,{numeric:true}));
-  draw();if(songs.length)load(0,false);
+  draw();const w=at();if(songs.length)load(Math.max(0,w),false);if(w<0&&location.hash)$('msg').textContent='That song isn’t in the drawer any more.'; onhashchange=()=>{const i=at();if(i>=0&&i!==n)load(i,!v.paused)};
   if(failed)$('msg').textContent='The full song list couldn’t load. Try again in a few minutes.'}
 $('play').onclick=()=>v.paused?go():v.pause();$('next').onclick=()=>step(1);
 $('prev').onclick=()=>v.currentTime>4?(v.currentTime=0):step(-1);
