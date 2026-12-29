@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#ffc91f">
+<title>Add songs to the tape drawer</title><link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Figtree:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light;--y:#ffc91f;--ink:#22131f;--red:#e8372c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--y);color:var(--ink);font:500 17px/1.45 Figtree,system-ui,sans-serif}
+h1,h2{font-family:"Dela Gothic One",Figtree,sans-serif;font-weight:400;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:24px}
+p,ol{margin:0}a{color:inherit;text-underline-offset:4px}
+[hidden]{display:none!important}
+.in{width:min(680px,100% - 32px);margin-inline:auto;padding:24px 0 56px;display:grid;gap:22px}
+section{display:grid;gap:16px}
+#steps{padding-left:24px;display:grid;gap:12px}
+button,input{font:inherit}
+button,.go{display:inline-flex;align-items:center;min-height:52px;padding:8px 20px;border:0;border-radius:6px;background:var(--ink);color:#fff;font-weight:700;cursor:pointer;text-decoration:none}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+button.quiet{background:none;color:var(--ink);padding:8px 0;font-weight:500;text-decoration:underline;text-underline-offset:4px;justify-self:start}
+label{display:grid;gap:6px;font-weight:700}
+#key{height:52px;width:100%;padding:0 14px;border:3px solid var(--ink);border-radius:6px;background:#fff;color:var(--ink);font-size:16px}
+progress{width:100%;height:18px;accent-color:var(--ink)}
+#say{font-weight:700}#say:empty{display:none}
+#files{list-style:none;padding:0}
+#files li{display:flex;gap:16px;justify-content:space-between;padding:10px 0;border-top:2px solid #22131f33}
+#files span{overflow-wrap:anywhere}#files b{flex:none;max-width:45%;text-align:right}
+:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+</style>
+</head>
+<body>
+<main class="in">
+<div><h1>Add songs</h1><p><a href="./">Back to the tape drawer</a></p></div>
+<section id="setup" hidden>
+<h2>Set up this phone once</h2>
+<p>Only you can add songs. GitHub needs a private key that you make while signed in to your account.</p>
+<ol id="steps">
+<li><a id="make" target="_blank" rel="noopener">Open the key page on GitHub</a></li>
+<li>Under <b>Repository access</b>, choose <b>Only select repositories</b>, then pick <b>tape-drawer</b>.</li>
+<li>Scroll down, press <b>Generate token</b>, and copy the key it shows you.</li>
+<li>Come back here and paste it below.</li>
+</ol>
+<form id="form" class="row" autocomplete="off"><label style="flex:1 1 100%">Your key<input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><button>Save key on this phone</button></form>
+<p>Treat the key like a password. Don’t send it to anyone or paste it into a chat.</p>
+</section>
+<section id="pick" hidden>
+<p>Songs already in the drawer are skipped, so you can choose the same folder every time.</p>
+<div class="row"><button id="dir">Choose a folder</button><button id="some">Choose songs</button></div>
+<input id="dirIn" type="file" webkitdirectory multiple hidden><input id="someIn" type="file" multiple hidden>
+</section>
+<p id="say" role="status"></p>
+<progress id="bar" max="1" value="0" aria-label="Upload progress" hidden></progress>
+<div class="row"><button id="up" hidden></button></div>
+<ol id="files"></ol>
+<button id="forget" class="quiet" hidden>Remove the key from this phone</button>
+</main>
+<script src="add.js"></script>
+</body>
+</html>
