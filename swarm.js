@@ -1,8 +1,8 @@
 // Swarm: a two-thumb shooter. The game sets how hard it gets, the same for every song. The song sets when things land, which creatures come and how it looks
 // Dash, stick and formation ideas follow Neon Surge (MIT, (c) 2026 nnnnnnnnnke). swarmfx.js draws it
-import {create as picture,rgb} from './swarmfx.js';
-import {compose,dice,SHAPES} from './plan.js';
-import * as SEA from './sea.js';
+import {create as picture,rgb} from './swarmfx.js?v=2';
+import {compose,dice,SHAPES} from './plan.js?v=2';
+import * as SEA from './sea.js?v=2';
 const {sin,cos,min,max,abs,sqrt,exp,floor,ceil,round,random,hypot,atan2,PI}=Math, TAU=PI*2, clamp=(v,a=0,b=1)=>max(a,min(b,v)), rand=(a,b)=>a+random()*(b-a), pick=a=>a[floor(random()*a.length)];
 const turn=(a,b,k)=>{let d=(b-a)%TAU;if(d>PI)d-=TAU;if(d<-PI)d+=TAU;return a+d*k};
 const RED=rgb('#ff4b33'), ORANGE=rgb('#ff8a1f'), BLUE=rgb('#5d7bff'), VIOLET=rgb('#a466ff'), PINK=rgb('#ff5fa8'), ROSE=rgb('#ff9a8f'), GOLD=rgb('#ffd92e'), LIME=rgb('#c8f03c'), WHITE=[1,.97,.9], MINT=rgb('#4dffb0'), HOT=[1,.25,.18];
