@@ -1,6 +1,6 @@
 // Lets the site open and play saved songs with no signal
 const SHELL='shell', SONGS='songs', HOME=new URL('./',self.location).href;
-const FILES=['./','remote.js','viz.js','worlds.js','fractal.js','offline.js','games.js','arcade.js','stage.js','slash.js','swarm.js','swarmfx.js','manifest.webmanifest','icon.svg'];
+const FILES=['./','remote.js','viz.js','worlds.js','fractal.js','offline.js','games.js','arcade.js','stage.js','swarm.js','swarmfx.js','manifest.webmanifest','icon.svg'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(SHELL).then(c=>Promise.allSettled(FILES.map(f=>c.add(new Request(f,{cache:'reload'}))))))});
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 // Players ask for songs in pieces, so cut the piece out of the saved copy
