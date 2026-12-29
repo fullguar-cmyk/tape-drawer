@@ -33,7 +33,7 @@ b.disabled=false};
 $('forget').onclick=()=>{forget();list=[];show();say('Key removed from this phone. To cancel it completely, delete it on GitHub too.');view()};
 $('dir').onclick=()=>$('dirIn').click();$('some').onclick=()=>$('someIn').click();
 
-function show(){$('files').textContent='';for(const s of list){const li=document.createElement('li'),row=document.createElement(s.todo?'label':'div'),a=document.createElement('span'),b=document.createElement('b');a.textContent=s.name;b.textContent=s.note;s.at=b;if(s.todo){const c=s.box=Object.assign(document.createElement('input'),{type:'checkbox',checked:s.on});c.onchange=()=>{s.on=c.checked;view()};row.append(c)}row.append(a,b);li.append(row);$('files').append(li)}}
+function show(){$('files').textContent='';for(const s of list){const li=s.li=document.createElement('li'),row=document.createElement(s.todo?'label':'div'),a=document.createElement('span'),b=document.createElement('b');a.textContent=s.name;b.textContent=s.note;s.at=b;if(s.todo){const c=s.box=Object.assign(document.createElement('input'),{type:'checkbox',checked:s.on});c.onchange=()=>{s.on=c.checked;view()};row.append(c)}row.append(a,b);li.append(row);$('files').append(li)}}
 const note=(s,t)=>{s.note=t;if(s.at)s.at.textContent=t};
 const trouble=e=>{if(e.status===401){forget();return'Your key has stopped working. Make a new one with the steps above.'}return e.status===0?'Couldn’t reach GitHub. Check your connection and try again.':e.status===403||e.status===404?'GitHub refused the key. Remove it below and make a new one.':'GitHub had a problem. Try again in a few minutes.'};
 
@@ -65,15 +65,16 @@ if(busy){stop=true;live?.abort();$('up').disabled=true;say('Stopping…');return
 const todo=list.filter(s=>s.todo&&s.on), total=todo.reduce((t,s)=>t+s.file.size,0);busy=true;stop=false;view();
 let sent=0, added=0, group=[], heavy=0, wrong=null, lock=null;const awake=async()=>{try{lock=await navigator.wakeLock.request('screen')}catch{}}, back=()=>{if(!document.hidden)awake()};
 awake();document.addEventListener('visibilitychange',back);onbeforeunload=e=>e.preventDefault();
-const flush=async()=>{if(!group.length)return;const g=group;group=[];heavy=0;await keep(g);for(const s of g){s.todo=false;note(s,'Added')}added+=g.length};
+const flush=async()=>{if(!group.length)return;const g=group;group=[];heavy=0;await keep(g);for(const s of g){s.todo=false;s.added=true}added+=g.length};
 try{for(const[i,s]of todo.entries()){if(stop)break;say(`Uploading ${i+1} of ${todo.length}. Keep this page open.`);note(s,'Uploading…');
 let content;try{content=await read(s.file)}catch{note(s,'Couldn’t read it');sent+=s.file.size;continue}
 s.sha=(await sure(()=>call('POST','/git/blobs',{content,encoding:'base64'},p=>{$('bar').value=(sent+p*s.file.size)/total}))).sha;
-sent+=s.file.size;$('bar').value=sent/total;note(s,'Sent');group.push(s);heavy+=s.file.size;if(group.length>=BATCH||heavy>HEAVY)await flush()}
+sent+=s.file.size;$('bar').value=sent/total;s.li.hidden=true;group.push(s);heavy+=s.file.size;if(group.length>=BATCH||heavy>HEAVY)await flush()}
 }catch(x){if(!stop)wrong=x}
 // Whatever was sent before a stop or a problem still gets added
 const halted=stop;stop=false;try{await flush()}catch(x){wrong=wrong||x}
 for(const s of todo)if(s.todo&&s.note!=='Couldn’t read it')note(s,'Not added yet');
+list=list.filter(s=>!s.added);show();
 busy=false;$('up').disabled=false;document.removeEventListener('visibilitychange',back);onbeforeunload=null;try{await lock?.release()}catch{}$('bar').value=0;
 const left=todo.filter(s=>s.todo).length, done=added?`${songs(added)} added. Give ${added===1?'it':'them'} about 2 minutes to start playing.`:'';
 say([done,wrong?trouble(wrong):halted?'Stopped.':left?`${songs(left)} couldn’t be read. Choose the folder again to retry.`:''].filter(Boolean).join(' '));view()};
