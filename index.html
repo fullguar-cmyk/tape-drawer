@@ -111,8 +111,8 @@ $('q').oninput=draw;v.onplay=v.onpause=state;v.ontimeupdate=v.ondurationchange=t
 v.onloadedmetadata=()=>{$('deck').classList.toggle('film',v.videoWidth>0);time()};
 v.onerror=()=>{$('msg').textContent='This one won’t play here. If it was just added, give it a few minutes and refresh. Otherwise the file type may not work in this browser.'};
 if('mediaSession'in navigator)for(const[k,f]of[['nexttrack',()=>step(1)],['previoustrack',()=>step(-1)]])try{navigator.mediaSession.setActionHandler(k,f)}catch{}
-$('tape').innerHTML=tape('The tape drawer');find();
+$('tape').innerHTML=tape('The tape drawer');window.pickTape=i=>load(i,false);find();
 }
 </script>
-<script src="viz.js"></script><script src="offline.js"></script><script src="games.js"></script></body>
+<script src="remote.js"></script><script src="viz.js"></script><script src="offline.js"></script><script src="games.js"></script></body>
 </html>
