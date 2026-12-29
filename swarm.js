@@ -1,7 +1,7 @@
 // Swarm: a two-thumb shooter. The game sets how hard it gets, the same for every song. The song sets when things land, which creatures come and how it looks
 // Dash, stick and formation ideas follow Neon Surge (MIT, (c) 2026 nnnnnnnnnke). swarmfx.js draws it
 import {create as picture,rgb} from './swarmfx.js';
-const {sin,cos,min,max,abs,sqrt,exp,floor,round,random,hypot,atan2,PI}=Math, TAU=PI*2, clamp=(v,a=0,b=1)=>max(a,min(b,v)), rand=(a,b)=>a+random()*(b-a), pick=a=>a[floor(random()*a.length)];
+const {sin,cos,min,max,abs,sqrt,exp,floor,ceil,round,random,hypot,atan2,PI}=Math, TAU=PI*2, clamp=(v,a=0,b=1)=>max(a,min(b,v)), rand=(a,b)=>a+random()*(b-a), pick=a=>a[floor(random()*a.length)];
 const turn=(a,b,k)=>{let d=(b-a)%TAU;if(d>PI)d-=TAU;if(d<-PI)d+=TAU;return a+d*k};
 const RED=rgb('#ff4b33'), ORANGE=rgb('#ff8a1f'), BLUE=rgb('#5d7bff'), VIOLET=rgb('#a466ff'), PINK=rgb('#ff5fa8'), ROSE=rgb('#ff9a8f'), GOLD=rgb('#ffd92e'), LIME=rgb('#c8f03c'), WHITE=[1,.97,.9], MINT=rgb('#4dffb0'), HOT=[1,.25,.18];
 // name: family (0 bass, 1 drums, 2 voices, 3 highs), color, size, hits, speed, cost, points, how many arrive, when it first shows up, how to beat it, its sound
@@ -169,7 +169,9 @@ let n=null,m=16;for(const q of A.notes){const d=hypot(q.x-p.x,q.y-p.y);if(d<m){m
 if(A.tick&&p.cd<=0&&A.foes.some(e=>e.s<=0&&hypot(e.x-p.x,e.y-p.y)<4))dash();if(A.live&&A.lives<2&&A.foes.filter(e=>hypot(e.x-p.x,e.y-p.y)<5).length>4)bomb()}
 
 // ---- One step ----
-function step(raw,t){if(!A)return;raw=min(raw,.05);A.slow-=raw;const dt=raw*(A.slow>0?A.slowTo:1), p=A.p, was=A.beatAt;A.t=t;A.beatAt=near(t);A.tick=A.beatAt!==was&&was>=0&&t>=A.song.beats[0];const G=gapAt(A.beatAt), since=t-A.song.beats[A.beatAt];A.beat=since>=0?exp(-since*6):0;
+// Slow frames are played out in small pieces, so everyone gets the whole game however fast their screen is
+function step(span,t){if(!A)return;const n=max(1,ceil(span/.034)), h=span/n;for(let i=1;i<=n&&!A.over;i++){A.wires=[];tock(h,t-span+h*i)}draw(span)}
+function tock(raw,t){A.slow-=raw;const dt=raw*(A.slow>0?A.slowTo:1), p=A.p, was=A.beatAt;A.t=t;A.beatAt=near(t);A.tick=A.beatAt!==was&&was>=0&&t>=A.song.beats[0];const G=gapAt(A.beatAt), since=t-A.song.beats[A.beatAt];A.beat=since>=0?exp(-since*6):0;
 if(A.tick){const strong=A.song.fam[A.beatAt]<2, i=A.beatAt%4;// The beat rolls across the floor from a different side each time
 const X=[-fx.w,0,fx.w,0][i],Y=[0,fx.h,0,-fx.h][i];fx.push(X,Y,strong?9:6,strong?26:13,i%2?A.tape.ca:A.tape.cb,strong?.55:.3,.8)}
 const paper=!A.demo&&A.song.drop>0&&t>=A.song.drop&&t<A.song.drop+max(5,G*16);A.ink+=((paper?1:0)-A.ink)*(1-exp(-raw*(paper?9:3)));if(paper&&!A.papered){A.papered=true;for(const n of A.notes)n.pull=true;newLook(.4);tell('The drop','Every note comes to you');fx.push(p.x,p.y,16,90,WHITE,2);jolt(.6,.02)}if(!paper)A.papered=false;
@@ -202,7 +204,7 @@ for(const n of A.notes){n.l+=dt;const dx=p.x-n.x,dy=p.y-n.y,d=hypot(dx,dy)||1;if
 if(A.score>=A.extra){A.extra*=10;A.lives++;A.bombs=min(6,A.bombs+1);tell('Extra life','and a bomb');api.star()}
 for(const b of A.bits){b.l-=dt*b.f;b.x+=b.vx*dt;b.y+=b.vy*dt;const q=exp(-dt*2.2);b.vx*=q;b.vy*=q;if(abs(b.x)>fx.w){b.x=Math.sign(b.x)*fx.w;b.vx*=-.8}if(abs(b.y)>fx.h){b.y=Math.sign(b.y)*fx.h;b.vy*=-.8}}for(const r of A.rings)r.l+=dt*2.4*r.v;for(const q of A.pops)q.l+=raw*1.5;
 A.foes=A.foes.filter(e=>!e.gone);A.shots=A.shots.filter(s=>s.l<3);A.bad=A.bad.filter(b=>b.l<20);A.notes=A.notes.filter(n=>n.l<90);A.bits=A.bits.filter(b=>b.l>0);A.rings=A.rings.filter(r=>r.l<1);A.pops=A.pops.filter(q=>q.l<1);A.marks=A.marks.filter(m=>!m.gone);A.burns=A.burns.filter(b=>b.l<4.6);if(A.notes.length>260)A.notes.splice(0,A.notes.length-260);
-A.shake*=exp(-raw*6);A.split*=exp(-raw*5);A.flash=A.flash.map(v=>v*exp(-raw*7));if(A.news&&(A.news.l+=raw)>2.6)A.news=null;draw(raw)}
+A.shake*=exp(-raw*6);A.split*=exp(-raw*5);A.flash=A.flash.map(v=>v*exp(-raw*7));if(A.news&&(A.news.l+=raw)>2.6)A.news=null}
 
 // ---- The picture ----
 function draw(dt){const p=A.p,b=A.beat,crowd=clamp(A.foes.length/80);spool(dt);if(filmOn&&age>38&&A.tick&&!A.boss)newLook(2.5);A.gain=(A.gain||1)+(gain-(A.gain||1))*min(1,dt*2);
