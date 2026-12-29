@@ -54,7 +54,7 @@ main{padding:30px 0 56px}
 <div><h2 id="now">Pick a tape</h2>
 <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in song">
 <div id="time"><span id="cur">0:00</span><span id="dur">0:00</span></div>
-<div id="keys"><button id="prev">Back</button><button id="play">Play</button><button id="next">Next</button><button id="shuf" aria-pressed="false">Shuffle</button><button id="rep" aria-pressed="false">Repeat</button><button id="share">Share</button></div>
+<div id="keys"><button id="prev">Back</button><button id="play">Play</button><button id="next">Next</button><button id="shuf" aria-pressed="true">Shuffle</button><button id="rep" aria-pressed="false">Repeat</button><button id="share">Share</button></div>
 <p id="msg" role="status"></p></div>
 </div></section>
 <main class="in"><div id="top"><p id="count">Opening the drawer…</p><input id="q" type="search" placeholder="Find a song" aria-label="Find a song"></div><ol id="list"></ol></main>
@@ -99,7 +99,9 @@ function load(i,play){if(!songs.length)return;n=(i+songs.length)%songs.length;co
   share(s,$('share'));$('deck').classList.remove('film');$('msg').textContent='';$('now').textContent=s.t;$('tape').innerHTML=tape(s.t);v.src=s.u;time();state();
   if('mediaSession'in navigator&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:s.t});
   if(play)go()}
-const step=d=>{let i=n+d;if(isOn('shuf')&&songs.length>1)do i=Math.floor(Math.random()*songs.length);while(i===n);load(i,true)};
+// Shuffle deals every song once before any repeats, and Back retraces what you heard
+let line=[], p=-1;const others=()=>{const a=songs.map((_,i)=>i).filter(i=>i!==n);for(let i=a.length;i-->1;){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const step=d=>{let i=n+d;if(isOn('shuf')&&songs.length>1){if(line[p]!==n){const k=line.indexOf(n,p+1);if(k>0)line.splice(k,1);line.splice(++p,0,n)}if(p===line.length-1)line.push(...others());p+=d;if(p<0){line.unshift(line.pop());p=0}i=line[p]}load(i,true)};
 const key=s=>s.u.split('/').pop(), dec=x=>{try{return decodeURIComponent(x)}catch{return x}}, at=()=>songs.findIndex(s=>dec(key(s))===dec(location.hash.slice(1))); const share=(s,b=document.createElement('button'))=>{const url=location.origin+location.pathname+'#'+key(s),say=x=>{b.textContent=x;b.setAttribute('aria-label',x+': '+s.t)};b.className='sh';say('Share');b.onclick=async()=>{if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:s.t,text:s.t,url})}catch(e){if(e.name==='AbortError')return} try{await navigator.clipboard.writeText(url);say('Link copied');setTimeout(()=>say('Share'),2000)}catch{prompt('Copy this link',url)}};return b}; function draw(){const q=$('q').value.trim().toLowerCase();$('list').textContent='';let c=0;
   songs.forEach((s,i)=>{if(!s.t.toLowerCase().includes(q))return;c++;const li=document.createElement('li'),b=document.createElement('button'),t=document.createElement('span');
     b.innerHTML=tape(s.t);t.textContent=s.t;b.append(t);const got=earned(s.t);if(got){b.title=STICKERS[got]+' sticker';b.setAttribute('aria-label',s.t+', '+STICKERS[got]+' sticker')}b.dataset.i=i;b.onclick=()=>i===n?(v.paused?go():v.pause()):load(i,true);li.append(b,share(s));$('list').append(li)});
@@ -111,7 +113,7 @@ async function find(){
     saved[f]=(await r.json()).filter(x=>x.type==='file'&&TYPES.test(x.name)).map(x=>(size[x.name]=x.size,x.name))}catch{failed++}
   try{localStorage.setItem('tapes',JSON.stringify(saved))}catch{}
   songs=FOLDERS.flatMap(f=>(saved[f]||[]).map(x=>({t:title(x),u:`/${f}/${encodeURIComponent(x)}`,b:size[x]}))).sort((a,b)=>a.t.localeCompare(b.t,undefined,{numeric:true}));
-  if(!navigator.onLine)try{const have=new Set((await(await caches.open('songs')).keys()).map(r=>r.url));songs=songs.filter(s=>have.has(new URL(s.u,location).href))}catch{} draw();window.tapes=songs;dispatchEvent(new Event('tapes'));const w=at();if(songs.length)load(Math.max(0,w),false);if(w<0&&location.hash)$('msg').textContent='That song isn’t in the drawer any more.'; onhashchange=()=>{const i=at();if(i>=0&&i!==n)load(i,!v.paused)};
+  if(!navigator.onLine)try{const have=new Set((await(await caches.open('songs')).keys()).map(r=>r.url));songs=songs.filter(s=>have.has(new URL(s.u,location).href))}catch{} draw();window.tapes=songs;dispatchEvent(new Event('tapes'));const w=at();if(songs.length)load(w<0?Math.floor(Math.random()*songs.length):w,false);if(w<0&&location.hash)$('msg').textContent='That song isn’t in the drawer any more.'; onhashchange=()=>{const i=at();if(i>=0&&i!==n)load(i,!v.paused)};
   if(failed)$('msg').textContent=!navigator.onLine?(songs.length?'You’re offline. Your saved songs still play.':'You’re offline, and no songs are saved on this device yet.'):'The full song list couldn’t load. Try again in a few minutes.'}
 $('play').onclick=()=>v.paused?go():v.pause();$('next').onclick=()=>step(1);
 $('prev').onclick=()=>v.currentTime>4?(v.currentTime=0):step(-1);
