@@ -135,7 +135,7 @@ function strike(s){const b=A.boss,d=hypot(s.x-b.x,s.y-b.y);if(b.s>0||d>b.r+.5)re
 if(d<2.3){b.hp--;b.hit=1;A.score+=10*A.mult;api.tick();spark(s.x,s.y,HOT,2,.6);return true}return false}
 
 // ---- You ----
-function hurt(){const p=A.p;if(p.safe>0||p.dash>0||A.dying||A.over)return;A.lives--;spark(p.x,p.y,WHITE,90,1.5);spark(p.x,p.y,HOT,50,1);ring(p.x,p.y,WHITE,14);fx.push(p.x,p.y,13,110,HOT,2.5);jolt(1.3,.04);A.flash=api.calm()?[0,0,0]:[.45,.05,.05];slow(.18,1);api.dead();api.rumble([60,40,120]);A.bad=[];A.burns=[];A.marks=[];for(const e of A.foes)die(e,{quiet:true});
+function hurt(){const p=A.p;if(p.safe>0||p.dash>0||A.dying||A.over)return;A.lives--;A.hits=(A.hits||0)+1;spark(p.x,p.y,WHITE,90,1.5);spark(p.x,p.y,HOT,50,1);ring(p.x,p.y,WHITE,14);fx.push(p.x,p.y,13,110,HOT,2.5);jolt(1.3,.04);A.flash=api.calm()?[0,0,0]:[.45,.05,.05];slow(.18,1);api.dead();api.rumble([60,40,120]);A.bad=[];A.burns=[];A.marks=[];for(const e of A.foes)die(e,{quiet:true});
 if(A.lives<=0){A.dying=1.7;return}newLook(.8);A.mult=max(1,ceilHalf(A.mult));A.gun=max(0,A.gun-1);p.safe=2.6;p.x=0;p.y=A.boss?-fx.h*.5:0;p.vx=p.vy=0;A.budget=2;A.next=A.T+1.4;A.wall=0;trail=[]}
 const ceilHalf=n=>Math.ceil(n*.6);
 function dash(){const p=A.p;if(!A.live||p.cd>0||A.dying)return;let x=inp.x,y=inp.y,m=hypot(x,y);if(m<.2){x=cos(p.a);y=sin(p.a);m=1}
