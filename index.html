@@ -47,7 +47,7 @@ main{padding:30px 0 56px}
 </style>
 </head>
 <body>
-<header class="in"><h1>The tape drawer</h1><p>Every song I’ve made with Suno, in one place.</p></header>
+<header class="in"><h1>The tape drawer</h1><p>Every song I’ve made with Suno, in one place.</p></header><script>try{if(localStorage.getItem('songkey'))document.querySelector('header').insertAdjacentHTML('beforeend','<p><a href="add.html" style="color:inherit;display:inline-block;padding:10px 0;text-underline-offset:4px">Add songs</a></p>')}catch{}</script>
 <section id="deck" aria-label="Player"><div class="in">
 <div><div id="tape"></div><video id="v" playsinline preload="metadata"></video></div>
 <div><h2 id="now">Pick a tape</h2>
