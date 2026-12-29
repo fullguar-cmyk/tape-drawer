@@ -28,12 +28,22 @@ const FFT=new Uint8Array(512), a={t:0,dt:0,bass:0,mid:0,high:0,beat:0,hit:false,
 let avg=0, top=.3, before=0, lastHit=0;
 const mean=(f,t)=>{let s=0;for(let i=f;i<t;i++)s+=FFT[i];return s/(t-f)/255};
 function listen(ms){
-a.dt=Math.min(.05,(ms-last)/1000||0);last=ms;a.t+=a.dt*a.pace;a.gap=back?slow/1000:a.dt;ear.getByteFrequencyData(FFT);
+wall=Math.min(.25,(ms-last)/1000||0);a.dt=Math.min(.05,wall);last=ms;a.t+=a.dt*a.pace;a.gap=back?slow/1000:a.dt;ear.getByteFrequencyData(FFT);follow();
 const low=mean(1,6);avg+=(low-avg)*Math.min(1,a.dt*1.6);top=Math.max(.25,low,top-a.dt*.03);
 a.hit=low>avg*1.08&&low-before>.012&&low>.2&&ms-lastHit>360;before+=(low-before)*.5;if(a.hit)lastHit=ms;
 a.beat=a.hit?1:a.beat*Math.exp(-a.dt*5);
 const ease=(k,v)=>a[k]+=(v-a[k])*Math.min(1,a.dt*9);ease('bass',Math.pow(low/top,2)*(low>.05));ease('mid',mean(8,60));ease('high',Math.min(1,mean(70,260)*1.8));
 for(let i=0;i<64;i++){const f=Math.floor(1+Math.pow(i/63,2)*300),v=Math.pow(FFT[f]/255,1.7)*(.85+i/110)*255;a.bars[i]=Math.min(255,v)}}
+// The song's own beats, found by the games' beat finder. a.move is how many beats passed since the last frame, fastest on the beat itself
+let wall=0, clock=0, step=0, at=null, grid='';
+const surge=x=>x<0?0:1-(1-x)**3, glide=(i,f)=>i+.3*f+.7*surge(f);
+function follow(){
+const url=media.currentSrc;if(shown===3&&grid!==url&&window.beats){grid=url;a.beats=null;window.beats(url).then(d=>{if(grid===url&&d.beats.length>8){a.bpm=d.bpm;a.beats=d.beats;at=null}}).catch(()=>{})}
+const real=media.currentTime-window.visuals.lag();if(media.paused||Math.abs(real-clock)>.15)clock=real;else{clock+=wall*media.playbackRate;clock+=(real-clock)*.08}
+a.move=0;a.tick=false;const b=a.beats;if(!b||grid!==url)return;
+const len=60/a.bpm, end=b.length-1;let i,f;if(clock<b[0]){f=(clock-b[0])/len;i=Math.floor(f);f-=i}else if(clock>=b[end]){f=(clock-b[end])/len;i=end+Math.floor(f);f%=1}
+else{i=Math.max(0,Math.min(end-1,step));while(b[i]>clock)i--;while(b[i+1]<=clock)i++;f=(clock-b[i])/(b[i+1]-b[i])}
+const now=glide(i,f);if(at!==null){const m=now-at;if(m>0&&m<1.5){a.move=m;a.tick=i>step}}step=i;at=now}
 const tell=()=>{song.textContent=$('now').textContent;kind.textContent=type===3?'Mandelbrot: '+(place||''):type===2?'3D world: '+(worldNames?.[world]||''):type===1?'Beat: changes when the music hits':'Trippy'};
 function look(blend){
 changed=performance.now();
