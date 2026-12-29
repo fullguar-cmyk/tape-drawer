@@ -1,6 +1,7 @@
 // Swarm: a two-thumb shooter. The game sets how hard it gets, the same for every song. The song sets when things land, which creatures come and how it looks
 // Dash, stick and formation ideas follow Neon Surge (MIT, (c) 2026 nnnnnnnnnke). swarmfx.js draws it
 import {create as picture,rgb} from './swarmfx.js';
+import {compose,dice,SHAPES} from './plan.js';
 const {sin,cos,min,max,abs,sqrt,exp,floor,ceil,round,random,hypot,atan2,PI}=Math, TAU=PI*2, clamp=(v,a=0,b=1)=>max(a,min(b,v)), rand=(a,b)=>a+random()*(b-a), pick=a=>a[floor(random()*a.length)];
 const turn=(a,b,k)=>{let d=(b-a)%TAU;if(d>PI)d-=TAU;if(d<-PI)d+=TAU;return a+d*k};
 const RED=rgb('#ff4b33'), ORANGE=rgb('#ff8a1f'), BLUE=rgb('#5d7bff'), VIOLET=rgb('#a466ff'), PINK=rgb('#ff5fa8'), ROSE=rgb('#ff9a8f'), GOLD=rgb('#ffd92e'), LIME=rgb('#c8f03c'), WHITE=[1,.97,.9], MINT=rgb('#4dffb0'), HOT=[1,.25,.18];
@@ -38,11 +39,12 @@ const hum=(k,v=.05)=>{const s=K[k][10];api.tone(s[0],s[1],v,s[2],s[0]<250?'trian
  // ---- The floor is Butterchurn, hearing the song. It changes when something big happens in the game
 let film=null, asked=false, filmOn=0, gain=1, due=0, age=0, rate=1/31, peek=[];
 async function carpet(){const k=(api.far()?512:seenTouch?640:800)/max(W,H), s=[round(W*k),round(H*k)];if(film){film.size(...s);return}if(asked)return;asked=true;try{const v=await api.floor(...s);if(!v){asked=false;return}film=v;fx.viz(v.canvas);newLook(0)}catch{}}
-function newLook(blend=1.2){if(!film||!api.floorOn())return;try{film.look(blend)}catch{}age=0;peek=[1.2,3.2,7]}
+// Each part of a song keeps its own look, so the chorus looks like the chorus every time
+function newLook(blend=1.2,key){if(!film||!api.floorOn())return;try{film.look(blend,key?A.name+key:'')}catch{}age=0;peek=[1.2,3.2,7]}
 function spool(raw){if(!film||!api.floorOn()){filmOn=0;return}filmOn=min(1,filmOn+raw*.7);age+=raw;due+=raw;if(due<rate)return;due=due>rate*3?0:due-rate;film.draw();fx.vizDrawn();
 // Some looks are nearly black or nearly white. Even them out, and skip the empty ones
 if(peek.length&&age>peek[0]){peek.shift();const v=film.glow();if(v<.02&&age>3&&A.live)newLook(1);else gain=clamp(.3/max(.05,v),.55,3.2)}}
-const blank=()=>({over:false,T:0,t:0,score:0,mult:1,best:1,kills:0,met:new Set(),lives:3,bombs:3,extra:1e5,gun:0,p:{x:0,y:-4,vx:0,vy:0,a:PI/2,safe:1.6,dash:0,cd:0,fire:0,hot:false},foes:[],shots:[],bad:[],notes:[],bits:[],rings:[],pops:[],wires:[],burns:[],marks:[],budget:3,next:.6,wall:0,bite:0,boss:null,bossAt:78,bosses:0,wave:null,slow:0,slowTo:1,shake:0,flash:[0,0,0],split:0,ink:0,news:null,beatAt:-1,beat:0,last:-9,snap:true,dying:0,taught:0});
+const blank=()=>({over:false,T:0,t:0,score:0,mult:1,best:1,kills:0,met:new Set(),lives:3,bombs:3,extra:1e5,gun:0,p:{x:0,y:-4,vx:0,vy:0,a:PI/2,safe:1.6,dash:0,cd:0,fire:0,hot:false},foes:[],shots:[],bad:[],notes:[],bits:[],rings:[],pops:[],wires:[],burns:[],marks:[],budget:3,next:.6,wall:0,bite:0,boss:null,bossAt:78,bosses:0,plan:null,ev:0,cue:null,cues:0,part:-1,glow:0,wave:null,slow:0,slowTo:1,shake:0,flash:[0,0,0],split:0,ink:0,news:null,beatAt:-1,beat:0,last:-9,snap:true,dying:0,taught:0});
 // ---- What the song is doing right now ----
 const near=(t,b=A.song.beats)=>{let lo=0,hi=b.length-1;while(lo<hi){const m=lo+hi+1>>1;b[m]<=t?lo=m:hi=m-1}return lo};
 const gapAt=i=>{const b=A.song.beats;return clamp((b[i+1]??b[i]+.5)-b[i],.25,1.2)};
@@ -61,7 +63,9 @@ const slow=(to,t)=>{A.slowTo=to;A.slow=t};
 const tell=(a,b)=>{A.news={a,b,l:0}};
 
 // ---- Creatures ----
-function birth(k,x,y,o={}){const d=K[k];if(A.foes.length>150)return null;const e={k,d,x,y,vx:0,vy:0,r:d[2],hp:d[3],v:d[4]*(1+min(.5,A.T/700))*[.92,1,1.1][A.level],a:o.a??rand(0,TAU),t:0,s:.75,m:rand(.6,1.6),st:0,seed:rand(0,99),hit:0,q:1,...o};A.foes.push(e);if(!A.met.has(k)){A.met.add(k);if(!A.demo&&A.T>1)tell(nice(k),d[9])}return e}
+// Each creature rolls its own dice, handed out by the plan, so a song plays out the same way every time
+const own=(e,a,b)=>{e.z=Math.imul(e.z^e.z>>>15,0x2c1b3c6d)+0x9E3779B9>>>0;return a+(e.z>>>8)/16777216*(b-a)};
+function birth(k,x,y,o={}){const d=K[k];if(A.foes.length>150)return null;const e={k,d,x,y,z:random()*4294967296>>>0,vx:0,vy:0,r:d[2],hp:d[3],v:d[4]*(1+min(.5,A.T/700))*[.92,1,1.1][A.level],a:0,t:0,s:.75,m:0,st:0,seed:0,hit:0,q:1,...o};e.a=o.a??own(e,0,TAU);e.m=own(e,.6,1.6);e.seed=own(e,0,99);A.foes.push(e);if(!A.met.has(k)){A.met.add(k);if(!A.demo&&A.T>1&&!A.cue)tell(nice(k),d[9])}return e}
 const spot=(how,n)=>{const p=A.p,X=fx.w-2.5,Y=fx.h-2.5,o=[], far=()=>{let b=null,m=-1;for(let i=0;i<9;i++){const x=rand(-X,X),y=rand(-Y,Y),d=hypot(x-p.x,y-p.y);if(d>m&&d<30){m=d;b=[x,y]}}return b||[-X,Y]};
 if(how==='ring'){const a=rand(0,TAU);for(let i=0;i<n;i++)o.push([p.x+cos(a+i*TAU/n)*15,p.y+sin(a+i*TAU/n)*15])}
 else if(how==='corner')for(let i=0;i<n;i++)o.push([(i&1?1:-1)*X+rand(-3,3),(i&2?1:-1)*Y+rand(-3,3)]);
@@ -72,7 +76,38 @@ function arrive(k,n){hum(k);if(k==='roll'){const side=floor(rand(0,4)),L=side<2,
 const how=k==='hats'?'pack':k==='thud'?pick(['ring','corner','pack','corner']):k==='glint'?'ring':k==='drone'?'any':pick(['any','corner','any']), at=spot(how,n);
 if(k==='flam'){const[x,y]=at[0],a=birth(k,x,y),b=birth(k,x,y);if(a&&b){a.b=b;b.b=a;a.st=1}return}
 for(const[x,y]of at){const e=birth(k,x,y);if(e&&k==='choir')e.body=Array.from({length:9},()=>[x,y]);if(e&&k==='echo')e.lag=rand(1.7,2.4);if(e&&k==='glint'){e.a=atan2(y-A.p.y,x-A.p.x);e.R=max(10,hypot(y-A.p.y,x-A.p.x))}}}
-// Every second buys the same trouble in every song. The song only picks which kinds, and the beat picks the moment
+// Where a planned group comes in. Places are fixed on the floor, so they can be learned, but never right on top of you
+const SIDE=[[1,0],[0,1],[-1,0],[0,-1]];
+function place(shape,n,turn,r){const p=A.p,X=fx.w-2.5,Y=fx.h-2.5,o=[], q=(a,b)=>a+r()*(b-a), edge=(s,u)=>{const[a,b]=SIDE[(s%4+4)%4];return a?[a*X,u*Y*.9]:[u*X*.9,b*Y]};
+if(shape==='ring')for(let i=0,a=turn*PI/2;i<n;i++)o.push([p.x+cos(a+i*TAU/n)*15,p.y+sin(a+i*TAU/n)*15,0]);
+else if(shape==='sides')for(let i=0;i<n;i++)o.push([...edge(turn+(i&1)*2,n>2?((i>>1)+.5)/ceil(n/2)*1.5-.75:0),0]);
+else if(shape==='cross')for(let i=0;i<n;i++)o.push([...edge(turn+i%4,((i>>2)-(ceil(n/4)-1)/2)*.22),(i>>2)*.12]);
+else if(shape==='corners')for(let i=0;i<n;i++){const c=(i+turn)%4;o.push([(c===0||c===3?1:-1)*X+q(-3,3),(c<2?1:-1)*Y+q(-3,3),0])}
+else if(shape==='wall')for(let i=0;i<n;i++)o.push([...edge(turn,n>1?i/(n-1)*2-1:0),0]);
+else if(shape==='spiral')for(let i=0;i<n;i++){const a=turn*PI/2+i*.75;o.push([cos(a)*X*.92,sin(a)*Y*.92,i*.13])}
+else if(shape==='stream'){const at=edge(turn,q(-.7,.7));for(let i=0;i<n;i++)o.push([...at,i*.16])}
+else if(shape==='pack'){const[x,y]=edge(turn,q(-.6,.6));for(let i=0;i<n;i++){const a=i*2.4,d=sqrt(i)*1.25;o.push([x*.88+cos(a)*d,y*.88+sin(a)*d,0])}}
+else for(let i=0;i<n;i++)o.push([q(-X,X),q(-Y,Y),0]);
+return o.map(([x,y,w])=>{x=clamp(x,-X,X);y=clamp(y,-Y,Y);const dx=x-p.x,dy=y-p.y,d=hypot(dx,dy)||1;return d<9?[clamp(p.x+dx/d*10,-X,X),clamp(p.y+dy/d*10,-Y,Y),w]:[x,y,w]})}
+function launch(ev,n){const{k,z,turn}=ev, r=dice(z), id=i=>(z+Math.imul(i+1,0x9E3779B1))>>>0;hum(k,ev.big?.08:.05);
+if(k==='roll'){const[a,b]=SIDE[turn], L=abs(a)>0, H=L?fx.h:fx.w, mid=clamp((r()*2-1)*H*.5,-H+n*1.3,H-n*1.3);for(let i=0;i<n;i++){const u=mid+(i-(n-1)/2)*2.5;birth(k,...(L?[a*(fx.w-2),u]:[u,b*(fx.h-2)]),{z:id(i),a:atan2(-b,-a)})}return}
+const at=place(ev.shape,k==='flam'?1:n,turn,r);if(k==='flam'){const[x,y]=at[0],a=birth(k,x,y,{z:id(0)}),b=birth(k,x,y,{z:id(1)});if(a&&b){a.b=b;b.b=a;a.st=1}return}
+at.forEach(([x,y,w],i)=>{const e=birth(k,x,y,{z:id(i),s:.75+w});if(!e)return;if(k==='choir')e.body=Array.from({length:9},()=>[x,y]);if(k==='echo')e.lag=1.7+r()*.7;if(k==='glint'){e.a=atan2(y-A.p.y,x-A.p.x);e.R=max(10,hypot(y-A.p.y,x-A.p.x))}});
+if(ev.big){fx.push(0,0,18,30,A.tape.cb,.9);jolt(.18)}}
+const NAME={chorus:'Big part coming',drop:'The drop is coming',boss:'Boss coming'};
+function follow(t){const P=A.plan, L=[.7,1,1.45][A.level], room=min(210,24+A.T*.72)*L;
+while(A.cues<P.cues.length&&P.cues[A.cues].t<=t){const c=P.cues[A.cues++];if(c.at>t+.4&&!A.boss){A.cue=c;tell(NAME[c.kind],c.kind==='boss'?'Get your bombs ready':SHAPES[c.shape]||'Get ready');api.tone(150,min(2.4,c.at-t),.07,c.kind==='boss'?75:620,'triangle')}}
+if(A.cue&&t>=A.cue.at)A.cue=null;
+let now=-1;for(let i=0;i<P.sections.length&&P.sections[i].t<=t+.02;i++)now=i;if(now!==A.part){const a=P.sections[A.part],b=P.sections[now];A.part=now;if(!A.boss&&b&&(!a||a.label!==b.label||b.drop))newLook(a?.8:0,A.look=b.drop?'drop':'part'+b.label)}
+while(A.bi<P.bosses.length&&P.bosses[A.bi]<t-4)A.bi++;
+if(A.tick&&!A.boss&&A.bi<P.bosses.length&&t>=P.bosses[A.bi]-.02){A.bi++;side();return}
+let alive=0;for(const e of A.foes)alive+=e.d[5];
+for(;A.ev<P.events.length&&P.events[A.ev].t<=t+.02;A.ev++){const ev=P.events[A.ev];if(ev.t<t-1.5)continue;
+// A boss brings only a little company
+if(A.boss){if(A.boss.s<=0&&t>A.next&&alive<9*L&&ev.i%4===0){A.next=t+3.4;launch({...ev,k:['hats','thud','drone'][ev.z%3],shape:'pack',big:false},5)}continue}
+// If you're far behind, the next group comes smaller
+const over=(alive-room)/room, n=over>0?round(ev.n*(1-over*2)):ev.n;if(n<1)continue;launch(ev,n);alive+=n*ev.d}}
+// The menu's demo has no song, so it makes things up as it goes
 function direct(beatNow,fam){const L=[.7,1,1.45][A.level], room=min(210,24+A.T*.72)*L;let alive=A.foes.reduce((s,e)=>s+e.d[5],0);
 if(A.boss){if(beatNow&&A.T>A.next&&alive<9*L){A.next=A.T+3.4;arrive(pick(['hats','thud','drone']),5)}return}
 if(A.T>=A.bossAt){if(!A.foes.length||A.T>A.bossAt+5){if(beatNow)side()}return}
@@ -85,13 +120,13 @@ const move=(e,x,y,k,dt)=>{const f=1-exp(-k*dt);e.vx+=(x-e.vx)*f;e.vy+=(y-e.vy)*f
 const shoot=(x,y,a,v,c=HOT)=>{if(A.bad.length<220)A.bad.push({x,y,vx:cos(a)*v,vy:sin(a)*v,c,l:0})};
 const ACT={
 thud(e,dt,x,y){move(e,x*e.v,y*e.v,3,dt);e.a+=dt*2},
-drone(e,dt){e.m-=dt;if(e.m<0){e.m=rand(.8,2);e.dir=rand(0,TAU)}move(e,cos(e.dir||0)*e.v,sin(e.dir||0)*e.v,1.5,dt);e.a+=dt*2.4},
+drone(e,dt){e.m-=dt;if(e.m<0){e.m=own(e,.8,2);e.dir=own(e,0,TAU)}move(e,cos(e.dir||0)*e.v,sin(e.dir||0)*e.v,1.5,dt);e.a+=dt*2.4},
 hats(e,dt,x,y){const w=sin(e.t*5+e.seed)*.8;move(e,(x-y*w)*e.v,(y+x*w)*e.v,2.6,dt);e.a=atan2(e.vy,e.vx)},
 wob(e,dt,x,y){const w=sin(e.t*1.6+e.seed)*.7;move(e,(x-y*w)*e.v,(y+x*w)*e.v,2,dt);e.a+=dt;e.q=1+sin(e.t*9)*.06},
 vibrato(e,dt,x,y){let sx=0,sy=0;for(const s of A.shots){const dx=e.x-s.x,dy=e.y-s.y,al=dx*s.c+dy*s.s;if(al<0||al>9)continue;const o=dx*-s.s+dy*s.c;if(abs(o)<2){const q=o<0?-1:1;sx-=s.s*q*(1-al/9);sy+=s.c*q*(1-al/9)}}const m=hypot(sx,sy);if(m>.05)move(e,sx/m*17+x*2,sy/m*17+y*2,8,dt);else move(e,x*e.v,y*e.v,3,dt);e.a+=dt*5},
 snap(e,dt,x,y,d){e.m-=dt;if(e.st===0){const w=d>12?1:-.2;move(e,(x*w-y*.7)*e.v,(y*w+x*.7)*e.v,2,dt);e.a=turn(e.a,atan2(y,x),1-exp(-8*dt));if(e.m<0){e.st=1;e.m=.65;e.hush=false}}
 else if(e.st===1){move(e,0,0,8,dt);A.wires.push([e.x,e.y,e.x+cos(e.a)*26,e.y+sin(e.a)*26,.06,e.d[1],.75*(1-e.m/.65)]);if(e.m<0){e.st=2;e.m=.6;e.vx=cos(e.a)*36;e.vy=sin(e.a)*36;hum('snap',.07)}}
-else{if(e.st===2&&e.m<0){e.st=3;e.m=.5}if(e.st===3){move(e,0,0,4,dt);if(e.m<0){e.st=0;e.m=rand(.8,1.6)}}}},
+else{if(e.st===2&&e.m<0){e.st=3;e.m=.5}if(e.st===3){move(e,0,0,4,dt);if(e.m<0){e.st=0;e.m=own(e,.8,1.6)}}}},
 roll(e,dt){e.vx=cos(e.a)*e.v;e.vy=sin(e.a)*e.v;if(abs(e.x)>fx.w-1.4&&e.x*e.vx>0||abs(e.y)>fx.h-1.4&&e.y*e.vy>0){e.a+=PI;e.st++}},
 choir(e,dt,x,y){const w=sin(e.t*2.4+e.seed)*.9;const a=turn(atan2(e.vy,e.vx),atan2(y+x*w,x-y*w),1-exp(-3.4*dt));e.vx=cos(a)*e.v;e.vy=sin(a)*e.v;e.a=a;let q=[e.x,e.y];for(const s of e.body){const dx=q[0]-s[0],dy=q[1]-s[1],d=hypot(dx,dy);if(d>1.15){s[0]+=dx/d*(d-1.15);s[1]+=dy/d*(d-1.15)}q=s}},
 throb(e,dt,x,y){move(e,x*e.v,y*e.v,2,dt);e.q=1+A.beat*1.15;e.a+=dt},
@@ -101,8 +136,8 @@ for(const o of A.foes){if(o===e||o.s>0||o.k==='sub')continue;const dx=e.x-o.x,dy
 if(e.fed>=11){e.gone=true;for(let i=0;i<9;i++){const a=i*TAU/9;birth('spark',e.x,e.y,{s:.15,vx:cos(a)*19,vy:sin(a)*19})}fx.push(e.x,e.y,10,60,e.d[1],2);ring(e.x,e.y,e.d[1],13);jolt(.5,.01);hum('spark',.09)}}else e.a+=dt*.4},
 spark(e,dt,x,y){const a=turn(atan2(e.vy,e.vx),atan2(y,x),1-exp(-1.1*dt));e.vx=cos(a)*e.v;e.vy=sin(a)*e.v;e.a+=dt*12},
 flam(e,dt,x,y){const b=e.b;if(b&&!b.gone){const dx=b.x-e.x,dy=b.y-e.y,d=hypot(dx,dy)||1,w=(d-8)*.9;const s=e.st?1:-1;move(e,x*e.v+dx/d*w-dy/d*4*s,y*e.v+dy/d*w+dx/d*4*s,2.4,dt);e.a=atan2(dy,dx);if(e.st&&e.s<=0){A.wires.push([e.x,e.y,b.x,b.y,.13+A.beat*.1,HOT,.9]);const p=A.p,L=clamp(((p.x-e.x)*dx+(p.y-e.y)*dy)/(d*d));if(hypot(e.x+dx*L-p.x,e.y+dy*L-p.y)<.7)hurt()}}else{e.b=null;move(e,x*e.v*1.7,y*e.v*1.7,3,dt);e.a+=dt*8}},
-solo(e,dt,x,y,d){const w=clamp((d-14)*.5,-1,1);move(e,(x*w-y*.6)*e.v,(y*w+x*.6)*e.v,2,dt);e.a=turn(e.a,atan2(y,x),1-exp(-9*dt));e.m-=dt;if(e.m<.6)A.wires.push([e.x,e.y,e.x+cos(e.a)*d,e.y+sin(e.a)*d,.045,e.d[1],.6*(1-e.m/.6)]);if(e.m<0){e.m=rand(1.9,2.8);shoot(e.x+cos(e.a)*1.5,e.y+sin(e.a)*1.5,e.a,15);hum('solo',.05)}},
-chime(e,dt,x,y,d){move(e,0,0,9,dt);e.a=sin(e.t*3)*.25;if(A.tick&&e.s<=0&&e.t>(e.st||.7)){e.st=e.t+.85;const n=min(6.5,max(0,d-1.2)),a=atan2(y,x)+rand(-.5,.5);spark(e.x,e.y,e.d[1],4,.5);A.wires.push([e.x,e.y,e.x+cos(a)*n,e.y+sin(a)*n,.1,e.d[1],.8]);e.x+=cos(a)*n;e.y+=sin(a)*n;ring(e.x,e.y,e.d[1],2.4);if(A.last+.1<A.T){hum('chime',.035);A.last=A.T}}},
+solo(e,dt,x,y,d){const w=clamp((d-14)*.5,-1,1);move(e,(x*w-y*.6)*e.v,(y*w+x*.6)*e.v,2,dt);e.a=turn(e.a,atan2(y,x),1-exp(-9*dt));e.m-=dt;if(e.m<.6)A.wires.push([e.x,e.y,e.x+cos(e.a)*d,e.y+sin(e.a)*d,.045,e.d[1],.6*(1-e.m/.6)]);if(e.m<0){e.m=own(e,1.9,2.8);shoot(e.x+cos(e.a)*1.5,e.y+sin(e.a)*1.5,e.a,15);hum('solo',.05)}},
+chime(e,dt,x,y,d){move(e,0,0,9,dt);e.a=sin(e.t*3)*.25;if(A.tick&&e.s<=0&&e.t>(e.st||.7)){e.st=e.t+.85;const n=min(6.5,max(0,d-1.2)),a=atan2(y,x)+own(e,-.5,.5);spark(e.x,e.y,e.d[1],4,.5);A.wires.push([e.x,e.y,e.x+cos(a)*n,e.y+sin(a)*n,.1,e.d[1],.8]);e.x+=cos(a)*n;e.y+=sin(a)*n;ring(e.x,e.y,e.d[1],2.4);if(A.last+.1<A.T){hum('chime',.035);A.last=A.T}}},
 magpie(e,dt,x,y,d){let b=null,m=1e9;for(const n of A.notes){const q=hypot(n.x-e.x,n.y-e.y);if(q<m){m=q;b=n}}if(b){move(e,(b.x-e.x)/m*e.v,(b.y-e.y)/m*e.v,5,dt);if(m<1.4){b.l=99;e.st++;e.q=1+min(.8,e.st*.05)}}else move(e,-x*e.v*.8,-y*e.v*.8,2,dt);e.a=turn(e.a,atan2(e.vy,e.vx),1-exp(-9*dt))},
 mute(e,dt,x,y){move(e,cos(e.a)*e.v,sin(e.a)*e.v,3,dt);e.a=turn(e.a,atan2(y,x),1-exp(-1.7*dt))},
 rumble(e,dt,x,y){move(e,x*e.v,y*e.v,1.4,dt);e.a=turn(e.a,atan2(e.vy,e.vx),1-exp(-3*dt));e.m-=dt;if(e.m<0){e.m=.28;if(A.burns.length<70)A.burns.push({x:e.x,y:e.y,l:0})}},
@@ -123,26 +158,26 @@ if(e.k==='sub'){A.score+=e.fed*150*A.mult;fx.push(e.x,e.y,9,90,c,2.5);slow(.35,.
 function wound(e,n=1){if(e.gone)return;if(e.safe>0){spark(e.x,e.y,WHITE,2,.4);return}if(e.k==='sub'&&!e.st){e.st=1;e.fed=0;hum('sub',.12)}e.hp-=n;e.hit=1;api.tick();if(e.hp<=0)die(e)}
 
 // ---- The boss: the whole song wrapped into a ring ----
-function side(){A.bosses++;const n=A.bosses;A.boss={x:0,y:fx.h*.45,vx:0,vy:0,r:5.2,a:0,hp:60+n*30,full:60+n*30,plates:Array.from({length:12},()=>4+n*2),t:0,m:3,way:0,spin:0,hit:0,s:1.8};A.foes.forEach(e=>die(e,{quiet:true}));tell(n%2?'Side A':'Side B','Break the ring, then hit the middle');newLook(1);api.boss();fx.push(0,fx.h*.45,14,60,HOT,2)}
+function side(){A.bosses++;const n=A.bosses;A.boss={x:0,y:fx.h*.45,vx:0,vy:0,r:5.2,a:0,hp:60+n*30,full:60+n*30,plates:Array.from({length:12},()=>4+n*2),t:0,m:3,way:0,spin:0,hit:0,s:1.8};A.foes.forEach(e=>die(e,{quiet:true}));tell(n%2?'Side A':'Side B','Break the ring, then hit the middle');newLook(1,'boss'+n);A.dice=dice(n*7919);A.cue=null;api.boss();fx.push(0,fx.h*.45,14,60,HOT,2)}
 function fight(dt){const b=A.boss,p=A.p,n=A.bosses,L=[.8,1,1.25][A.level];b.t+=dt;b.hit=max(0,b.hit-dt*6);if(b.s>0){b.s-=dt;return}
 b.a+=dt*(.5+n*.08);const X=sin(b.t*.42)*(fx.w-8),Y=fx.h*.22+sin(b.t*.71)*(fx.h*.42);b.x+=(X-b.x)*dt*.7;b.y+=(Y-b.y)*dt*.7;b.m-=dt;
 if(b.spin>0){b.spin-=dt;b.q=(b.q||0)-dt;if(b.q<0){b.q=.13/L;for(let i=0;i<2+(n>2?1:0);i++)shoot(b.x,b.y,b.t*2.3+i*TAU/(2+(n>2?1:0)),9.5)}}
 if(b.m<0&&A.tick){b.m=2.5/L;const w=b.way++%4;ring(b.x,b.y,WHITE,8);hum('crash',.06);
-if(w===0){const k=round(14+n*2),o=rand(0,TAU);for(let i=0;i<k;i++)shoot(b.x,b.y,o+i*TAU/k,8.5)}
-else if(w===1)b.spin=1.7;else if(w===2){const a=atan2(p.y-b.y,p.x-b.x);for(let i=-2;i<=2;i++)for(const v of[11,14])shoot(b.x,b.y,a+i*.2,v)}else{const t=pick(['hats','thud','snap']);for(let i=0;i<(t==='hats'?9:4);i++)birth(t,b.x+rand(-3,3),b.y+rand(-3,3),{s:.5})}}
-if(hypot(p.x-b.x,p.y-b.y)<b.r*.9)hurt();if(b.hp<=0){const c=A.tape.cb;newLook(.8);A.boss=null;A.bossAt=A.T+82;A.budget=2;A.next=A.T+2.5;A.bad.forEach(q=>spark(q.x,q.y,q.c,2,.5));A.bad=[];A.foes.forEach(e=>die(e,{quiet:true}));const pts=5000*n*A.mult;A.score+=pts;pop(b.x,b.y,pts.toLocaleString(),34,'#ffd92e');for(let i=0;i<5;i++)spark(b.x+rand(-3,3),b.y+rand(-3,3),pick([c,WHITE,GOLD]),50,1.5);for(let i=0;i<45;i++){const a=rand(0,TAU),v=rand(3,16);A.notes.push({x:b.x,y:b.y,vx:cos(a)*v,vy:sin(a)*v,l:-3,s:0})}fx.push(b.x,b.y,16,130,WHITE,2.5);slow(.2,.9);jolt(1.2,.03);A.flash=api.calm()?[0,0,0]:[.5,.45,.35];A.bombs=min(6,A.bombs+1);tell('Record broken','You earned a bomb');api.star();api.rumble(120)}}
+if(w===0){const k=round(14+n*2),o=A.dice()*TAU;for(let i=0;i<k;i++)shoot(b.x,b.y,o+i*TAU/k,8.5)}
+else if(w===1)b.spin=1.7;else if(w===2){const a=atan2(p.y-b.y,p.x-b.x);for(let i=-2;i<=2;i++)for(const v of[11,14])shoot(b.x,b.y,a+i*.2,v)}else{const t=['hats','thud','snap'][floor(A.dice()*3)];for(let i=0;i<(t==='hats'?9:4);i++)birth(t,b.x+A.dice()*6-3,b.y+A.dice()*6-3,{s:.5,z:A.dice()*4294967296>>>0})}}
+if(hypot(p.x-b.x,p.y-b.y)<b.r*.9)hurt();if(b.hp<=0){const c=A.tape.cb;newLook(.8,A.look);A.glow=1;A.boss=null;A.bossAt=A.T+82;A.budget=2;A.next=A.T+2.5;A.bad.forEach(q=>spark(q.x,q.y,q.c,2,.5));A.bad=[];A.foes.forEach(e=>die(e,{quiet:true}));const pts=5000*n*A.mult;A.score+=pts;pop(b.x,b.y,pts.toLocaleString(),34,'#ffd92e');for(let i=0;i<5;i++)spark(b.x+rand(-3,3),b.y+rand(-3,3),pick([c,WHITE,GOLD]),50,1.5);for(let i=0;i<45;i++){const a=rand(0,TAU),v=rand(3,16);A.notes.push({x:b.x,y:b.y,vx:cos(a)*v,vy:sin(a)*v,l:-3,s:0})}fx.push(b.x,b.y,16,130,WHITE,2.5);slow(.2,.9);jolt(1.2,.03);A.flash=api.calm()?[0,0,0]:[.5,.45,.35];A.bombs=min(6,A.bombs+1);tell('Record broken','You earned a bomb');api.star();api.rumble(120)}}
 function strike(s){const b=A.boss,d=hypot(s.x-b.x,s.y-b.y);if(b.s>0||d>b.r+.5)return false;if(d>b.r-1.1){const i=floor(((atan2(s.y-b.y,s.x-b.x)-b.a)%TAU+TAU)%TAU/TAU*12)%12;if(b.plates[i]>0){b.plates[i]--;api.tick();spark(s.x,s.y,A.tape.cb,2,.5);if(!b.plates[i]){A.score+=250*A.mult;spark(s.x,s.y,WHITE,24,1);fx.push(s.x,s.y,4,35,WHITE,1);A.notes.push({x:s.x,y:s.y,vx:0,vy:-3,l:0,s:0});api.pop(1.5,1)}return true}return false}
 if(d<2.3){b.hp--;b.hit=1;A.score+=10*A.mult;api.tick();spark(s.x,s.y,HOT,2,.6);return true}return false}
 
 // ---- You ----
 function hurt(){const p=A.p;if(p.safe>0||p.dash>0||A.dying||A.over)return;A.lives--;A.hits=(A.hits||0)+1;spark(p.x,p.y,WHITE,90,1.5);spark(p.x,p.y,HOT,50,1);ring(p.x,p.y,WHITE,14);fx.push(p.x,p.y,13,110,HOT,2.5);jolt(1.3,.04);A.flash=api.calm()?[0,0,0]:[.45,.05,.05];slow(.18,1);api.dead();api.rumble([60,40,120]);A.bad=[];A.burns=[];A.marks=[];for(const e of A.foes)die(e,{quiet:true});
-if(A.lives<=0){A.dying=1.7;return}newLook(.8);A.mult=max(1,ceilHalf(A.mult));A.gun=max(0,A.gun-1);p.safe=2.6;p.x=0;p.y=A.boss?-fx.h*.5:0;p.vx=p.vy=0;A.budget=2;A.next=A.T+1.4;A.wall=0;trail=[]}
+if(A.lives<=0){A.dying=1.7;return}A.mult=max(1,ceilHalf(A.mult));A.gun=max(0,A.gun-1);p.safe=2.6;p.x=0;p.y=A.boss?-fx.h*.5:0;p.vx=p.vy=0;A.budget=2;A.next=A.T+1.4;A.wall=0;trail=[]}
 const ceilHalf=n=>Math.ceil(n*.6);
 function dash(){const p=A.p;if(!A.live||p.cd>0||A.dying)return;let x=inp.x,y=inp.y,m=hypot(x,y);if(m<.2){x=cos(p.a);y=sin(p.a);m=1}
 // On the beat it hits wider and comes straight back
 const i=near(A.t),b=A.song.beats,off=min(abs(A.t-b[i]),abs((b[i+1]??1e9)-A.t)), on=off<min(.13,gapAt(i)*.24);p.hot=on;p.dash=on?.25:.17;p.cd=on?.62:1.1;p.vx=x/m*(on?52:46);p.vy=y/m*(on?52:46);p.safe=max(p.safe,p.dash+.12);
 fx.push(p.x,p.y,on?6:3.5,on?55:25,on?GOLD:WHITE,on?1.6:.6);if(on){ring(p.x,p.y,GOLD,6);A.combo=(A.combo||0)+1;pop(p.x,p.y+2.2,A.combo>1?`On the beat ×${A.combo}`:'On the beat',18,'#ffd92e');A.score+=25*A.combo*A.mult;api.rumble(18)}else A.combo=0;api.dash(on);jolt(on?.16:.08)}
-function bomb(){const p=A.p;if(!A.live||A.bombs<1||A.wave||A.dying)return;A.bombs--;A.wave={x:p.x,y:p.y,r:0};newLook(.6);p.safe=max(p.safe,1.3);A.bad=[];ring(p.x,p.y,WHITE,40,.6);fx.push(p.x,p.y,15,150,WHITE,2.5);slow(.4,.5);jolt(1,.03);A.flash=api.calm()?[0,0,0]:[.35,.3,.25];api.boom();api.rumble(90);if(A.boss)A.boss.hp-=25}
+function bomb(){const p=A.p;if(!A.live||A.bombs<1||A.wave||A.dying)return;A.bombs--;A.wave={x:p.x,y:p.y,r:0};p.safe=max(p.safe,1.3);A.bad=[];ring(p.x,p.y,WHITE,40,.6);fx.push(p.x,p.y,15,150,WHITE,2.5);slow(.4,.5);jolt(1,.03);A.flash=api.calm()?[0,0,0]:[.35,.3,.25];api.boom();api.rumble(90);if(A.boss)A.boss.hp-=25}
 function fire(){const p=A.p,n=[2,3,4,5][A.gun],w=[.045,.1,.12,.15][A.gun];for(let i=0;i<n;i++){const o=i-(n-1)/2,a=p.a+o*w,s=n===2?o*.75:0;A.shots.push({x:p.x+cos(p.a)*1.1-sin(p.a)*s,y:p.y+sin(p.a)*1.1+cos(p.a)*s,c:cos(n===2?p.a:a),s:sin(n===2?p.a:a),l:0})}fx.drag(p.x+cos(p.a)*2,p.y+sin(p.a)*2,cos(p.a)*7,sin(p.a)*7,1.5,A.tape.ca,A.shots.length%3?0:.05);api.shot()}
 const closest=(r=40)=>{let b=null,m=r;for(const e of A.foes){if(e.s>.2||e.gone||e.k==='sub'&&!e.st)continue;const d=hypot(e.x-A.p.x,e.y-A.p.y)*(e.safe>0?1.6:1);if(d<m){m=d;b=e}}if(A.boss&&A.boss.s<=0){const d=hypot(A.boss.x-A.p.x,A.boss.y-A.p.y)-4;if(d<m)b=A.boss}return b};
 
@@ -174,9 +209,9 @@ function step(span,t){if(!A)return;const n=max(1,ceil(span/.034)), h=span/n;for(
 function tock(raw,t){A.slow-=raw;const dt=raw*(A.slow>0?A.slowTo:1), p=A.p, was=A.beatAt;A.t=t;A.beatAt=near(t);A.tick=A.beatAt!==was&&was>=0&&t>=A.song.beats[0];const G=gapAt(A.beatAt), since=t-A.song.beats[A.beatAt];A.beat=since>=0?exp(-since*6):0;
 if(A.tick){const strong=A.song.fam[A.beatAt]<2, i=A.beatAt%4;// The beat rolls across the floor from a different side each time
 const X=[-fx.w,0,fx.w,0][i],Y=[0,fx.h,0,-fx.h][i];fx.push(X,Y,strong?9:6,strong?26:13,i%2?A.tape.ca:A.tape.cb,strong?.55:.3,.8)}
-const paper=!A.demo&&A.song.drop>0&&t>=A.song.drop&&t<A.song.drop+max(5,G*16);A.ink+=((paper?1:0)-A.ink)*(1-exp(-raw*(paper?9:3)));if(paper&&!A.papered){A.papered=true;for(const n of A.notes)n.pull=true;newLook(.4);tell('The drop','Every note comes to you');fx.push(p.x,p.y,16,90,WHITE,2);jolt(.6,.02)}if(!paper)A.papered=false;
+const paper=!A.demo&&A.song.drop>0&&t>=A.song.drop&&t<A.song.drop+max(5,G*16);A.ink+=((paper?1:0)-A.ink)*(1-exp(-raw*(paper?9:3)));if(paper&&!A.papered){A.papered=true;for(const n of A.notes)n.pull=true;if(!A.plan)newLook(.4);tell('The drop','Every note comes to you');fx.push(p.x,p.y,16,90,WHITE,2);jolt(.6,.02)}if(!paper)A.papered=false;
 if(A.dying){A.dying-=raw;if(A.dying<=0){A.over=true;A.live=false}}
-else{A.T+=dt;A.budget=min(34,A.budget+dt*(2+min(22,A.T*.085))*[.7,1,1.45][A.level]);direct(A.tick,A.song.fam[A.beatAt]);A.demo||A.auto?bot():read();
+else{A.T+=dt;A.budget=min(34,A.budget+dt*(2+min(22,A.T*.085))*[.7,1,1.45][A.level]);A.glow*=exp(-raw*.9);if(A.plan)follow(t);else direct(A.tick,A.song.fam[A.beatAt]);A.demo||A.auto?bot():read();
 p.safe-=dt;p.cd-=raw;if(p.dash>0){p.dash-=dt;for(let i=0;i<2;i++)A.bits.push({x:p.x+rand(-.6,.6),y:p.y+rand(-.6,.6),vx:-p.vx*.1,vy:-p.vy*.1,c:p.hot?GOLD:WHITE,l:.8,f:3,w:1.2});fx.drag(p.x,p.y,p.vx*.12,p.vy*.12,2.6,p.hot?GOLD:A.tape.ca,.15);const R=p.hot?3.6:1.7;for(const e of A.foes)if(e.s<=0&&hypot(e.x-p.x,e.y-p.y)<R+e.r)e.k==='sub'?wound(e,p.hot?3:1):die(e);if(p.dash<=0){p.vx*=.35;p.vy*=.35}}
 else{const f=1-exp(-dt*14);p.vx+=(inp.x*19-p.vx)*f;p.vy+=(inp.y*19-p.vy)*f}
 const w=fx.flow(p.x,p.y);let gx=0,gy=0;for(const e of A.foes)if(e.k==='sub'&&e.st){const dx=e.x-p.x,dy=e.y-p.y,d=hypot(dx,dy);if(d<13&&d>.1){gx+=dx/d*9*(1-d/13);gy+=dy/d*9*(1-d/13)}}
@@ -207,12 +242,16 @@ A.foes=A.foes.filter(e=>!e.gone);A.shots=A.shots.filter(s=>s.l<3);A.bad=A.bad.fi
 A.shake*=exp(-raw*6);A.split*=exp(-raw*5);A.flash=A.flash.map(v=>v*exp(-raw*7));if(A.news&&(A.news.l+=raw)>2.6)A.news=null}
 
 // ---- The picture ----
-function draw(dt){const p=A.p,b=A.beat,crowd=clamp(A.foes.length/80);spool(dt);if(filmOn&&age>38&&A.tick&&!A.boss)newLook(2.5);A.gain=(A.gain||1)+(gain-(A.gain||1))*min(1,dt*2);
-if(filmOn){for(const e of A.foes){fx.shade(e.x,e.y,e.r*e.q*2.6+.7,.92);if(e.body)for(const z of e.body)fx.shade(z[0],z[1],2,.6)}for(const q of A.bad)fx.shade(q.x,q.y,2.2,.95);for(const n of A.notes)fx.shade(n.x,n.y,1.3,.8);fx.shade(p.x,p.y,3.4,.75);if(A.boss)fx.shade(A.boss.x,A.boss.y,A.boss.r*2,.8)}
+function draw(dt){const p=A.p,b=A.beat,crowd=clamp(A.foes.length/80);spool(dt);if(filmOn&&age>38&&A.tick&&!A.boss&&!A.plan)newLook(2.5);A.gain=(A.gain||1)+(gain-(A.gain||1))*min(1,dt*2);
+if(filmOn){for(const e of A.foes){if(e.s>.75)continue;fx.shade(e.x,e.y,e.r*e.q*3.1+.9,.95);if(e.body)for(const z of e.body)fx.shade(z[0],z[1],2,.6)}for(const q of A.bad)fx.shade(q.x,q.y,2.2,.95);for(const n of A.notes)fx.shade(n.x,n.y,1.3,.8);fx.shade(p.x,p.y,3.4,.75);if(A.boss)fx.shade(A.boss.x,A.boss.y,A.boss.r*2,.8)}
 for(const n of A.notes){const f=n.l>3.8?.35+.65*(sin(n.l*22)>0):1;fx.light(n.x,n.y+sin(A.T*3+n.s)*.12,sin(A.T*4+n.s)*.18,.62,.62,MINT,1.15*f,4)}
 for(const q of A.burns)fx.light(q.x,q.y,0,1.5,1.5,HOT,.75*min(1,(4.6-q.l)*1.4)*(.7+.3*sin(q.l*17+q.x)),0);for(const m of A.marks)fx.light(m.x,m.y,0,2.4-m.l,2.4-m.l,PINK,.9,2);
-for(const e of A.foes){const c=e.hit>.05?e.d[1].map(v=>v+(1.4-v)*e.hit):e.d[1], q=e.s>0?1-e.s/.75:1, s=e.r*e.q*(e.s>0?1.7-.7*q:1)*(1+b*.07), see=e.see!=null?min(1,e.see):1;if(e.s>0){fx.light(e.x,e.y,0,e.r*(3.2-2*q),e.r*(3.2-2*q),c,.7*q,2);fx.put(e.k,e.x,e.y,e.a,s,c,q*.8);continue}
+for(const e of A.foes){if(e.s>.75)continue;const c=e.hit>.05?e.d[1].map(v=>v+(1.4-v)*e.hit):e.d[1], q=e.s>0?1-e.s/.75:1, s=e.r*e.q*(e.s>0?1.7-.7*q:1)*(1+b*.07), see=e.see!=null?min(1,e.see):1;if(e.s>0){fx.light(e.x,e.y,0,e.r*(3.2-2*q),e.r*(3.2-2*q),c,.7*q,2);fx.put(e.k,e.x,e.y,e.a,s,c,q*.8);continue}
 if(e.body)e.body.forEach((z,i)=>fx.put('link',z[0],z[1],e.a,.95-i*.045,c,.8));fx.put(e.k,e.x,e.y,e.k==='glint'?e.a2:e.a,s,c,see<1?see:1+e.hit*.8+b*.12);if(e.safe>0)fx.light(e.x,e.y,0,e.r*1.6,e.r*1.6,WHITE,.8,2);if(e.k==='sub'&&e.st)fx.light(e.x,e.y,0,4+e.fed*.2,4+e.fed*.2,c,.5+b*.3,0);if(e.k==='throb')fx.light(e.x,e.y,0,s*1.5,s*1.5,c,b*.6,2)}
+// Before a big part, the sides it comes from light up
+if(A.cue&&!A.over){const c=A.cue,k=clamp(1-(c.at-A.t)/3), f=(.35+.65*k)*(.55+.45*sin(A.t*(8+k*10))), C=c.kind==='boss'?HOT:GOLD, on={sides:[0,2],wall:[0],stream:[0],pack:[0],cross:[0,1,2,3],spiral:[0,1,2,3],corners:[0,1,2,3],scatter:[]}[c.shape]||[], X=fx.w,Y=fx.h;
+if(c.kind==='boss')fx.light(0,Y*.45,0,6-k*2,6-k*2,C,f,2);else if(c.shape==='ring')fx.light(p.x,p.y,0,15,15,C,f*.8,2);else if(c.shape==='corners')for(const a of[-1,1])for(const b of[-1,1])fx.light(a*(X-2),b*(Y-2),0,3.4,3.4,C,f,2);
+else for(const o of on){const[a,b]=SIDE[(o+c.turn)%4];fx.light(a*(X-.7),b*(Y-.7),a?PI/2:0,(a?Y:X)*.8,.7,C,f,3);for(let i=-2;i<=2;i++)fx.light(a?a*(X-2.6):i*X*.3,b?b*(Y-2.6):i*Y*.3,atan2(-b,-a),1.3,.35,C,f,1)}}
 for(const w of A.wires)fx.wire(...w);A.wires=[];const o=A.boss;
 if(o){const q=o.s>0?1-o.s/1.8:1, C=A.tape.cb, done=A.t/(A.len||1);for(let i=0;i<72;i++){const a=o.a*.35+i*TAU/72,l=A.song.ring[i]*(2.1+b*.9)*q,R=o.r+.7+l/2;fx.light(o.x+cos(a)*R,o.y+sin(a)*R,a,l/2,.13,i/72<done?WHITE:C,.85*q,3)}
 for(let i=0;i<12;i++)if(o.plates[i]>0){const n=5;for(let j=0;j<n;j++){const a=o.a+(i+(j+.5)/n*.88+.06)*TAU/12;fx.light(o.x+cos(a)*(o.r-.1)*q,o.y+sin(a)*(o.r-.1)*q,a+PI/2,.27*q,.24,C,.55+min(.8,o.plates[i]*.14),3)}}
@@ -222,7 +261,7 @@ for(const q of A.bits){const v=hypot(q.vx,q.vy);fx.light(q.x,q.y,atan2(q.vy,q.vx
 if(!A.dying&&!A.over){const blink=p.safe>0&&p.dash<=0&&sin(A.T*26)>.2?.45:1;fx.light(p.x,p.y,0,3.3,3.3,A.tape.cb,.34+crowd*.3,0);fx.put('ship',p.x,p.y,p.a,1.02+b*.05,p.hot&&p.dash>0?GOLD:WHITE,1.45*blink);
 // This ring shrinks onto the ship as the beat comes
 if(!A.demo){const i=A.beatAt,k=clamp((A.t-A.song.beats[i])/gapAt(i)),R=1.55+(1-k)*2.3;fx.light(p.x,p.y,0,R,R,p.cd>0?A.tape.ca:GOLD,(p.cd>0?.16:.5)*k,2)}}
-const see=A.boss&&!A.dying?[p.x+(A.boss.x-p.x)*.42,p.y+(A.boss.y-p.y)*.42]:[p.x,p.y];fx.frame(dt,{x:p.x,y:p.y,see,beat:api.calm()?.2:b,edge:clamp(A.wall),ink:api.calm()?0:A.ink,viz:filmOn*(.42-crowd*.13)*(1-A.ink*.8)*(api.calm()?.5:1),gain:A.gain,shake:api.calm()?0:A.shake,flash:A.flash,split:A.split,snap:A.snap});A.snap=false;words()}
+const see=A.boss&&!A.dying?[p.x+(A.boss.x-p.x)*.42,p.y+(A.boss.y-p.y)*.42]:[p.x,p.y];fx.frame(dt,{x:p.x,y:p.y,see,beat:api.calm()?.2:b,edge:clamp(A.wall),ink:api.calm()?0:A.ink,viz:filmOn*(.21-crowd*.06+A.glow*.55)*(1-A.ink*.8)*(api.calm()?.5:1),gain:A.gain,shake:api.calm()?0:A.shake,flash:A.flash,split:A.split,snap:A.snap});A.snap=false;words()}
 const font=n=>`400 ${n}px "Dela Gothic One",Figtree,sans-serif`;
 function words(){if(A.demo)return;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';const write=(t,x,y,n,c,a,f=font(n))=>{g.globalAlpha=clamp(a);g.font=f;g.lineWidth=n*.26;g.strokeStyle='#140a18e6';g.strokeText(t,x,y);g.fillStyle=c;g.fillText(t,x,y)};
 for(const q of A.pops){const[x,y]=fx.toScreen(q.x,q.y);write(q.text,x,y-14-q.l*22,q.size,q.c,(1-q.l)*2)}
@@ -233,6 +272,6 @@ const q=bombAt();g.globalAlpha=A.bombs?.92:.35;g.fillStyle='#2a1630';g.strokeSty
 else{for(let i=0;i<A.bombs;i++){const x=W-24-i*20;g.beginPath();g.arc(x,y0+26,6,0,TAU);g.fillStyle='#ffd92e';g.strokeStyle='#140a18';g.lineWidth=3;g.stroke();g.fill()}}g.globalAlpha=1}
 
 return{size(w,h,k){W=w;H=h;fx.size(w,h,k)},
-begin({song,tape,level=0,demo=false,len=1}){A={...blank(),song:hear(song),level,demo,len,live:!demo,tape:{...tape}};const lift=c=>{const m=max(...c);return m<.35?[.62,.36,.6]:min(...c)>.9?[1,.9,.74]:c};A.tape.ca=lift(rgb(tape.a));A.tape.cb=lift(rgb(tape.b));trail=[];stick.L=stick.R=null;keys.clear();okAt=0;const tall=H>W*1.02;fx.arena(tall?23:40,tall?40:23,tape);if(api.floorOn())carpet();if(film&&!demo)newLook(0);if(demo){A.T=60;A.budget=14;A.lives=99;NAMES.slice(0,9).forEach(k=>A.met.add(k))}return A},
+begin({song,tape,level=0,demo=false,len=1}){A={...blank(),song:hear(song),level,demo,len,live:!demo,tape:{...tape}};const lift=c=>{const m=max(...c);return m<.35?[.62,.36,.6]:min(...c)>.9?[1,.9,.74]:c};A.tape.ca=lift(rgb(tape.a));A.tape.cb=lift(rgb(tape.b));A.name=tape.n||'';A.bi=0;if(!demo&&song.beats.length>16)try{A.plan=compose(A.song,{K,names:NAMES,level,len})}catch(e){console.error(e);A.plan=null}trail=[];stick.L=stick.R=null;keys.clear();okAt=0;const tall=H>W*1.02;fx.arena(tall?23:40,tall?40:23,tape);if(api.floorOn())carpet();if(film&&!demo&&!A.plan)newLook(0);if(demo){A.T=60;A.budget=14;A.lives=99;NAMES.slice(0,9).forEach(k=>A.met.add(k))}return A},
 // Called when the device can't keep up: draw the visualizer less often, then drop it
 lighter(){if(!film||!filmOn)return false;if(rate<.05){rate=1/16;return true}api.floorOff();return true},step,touch,lift,key,free(){stick.L=stick.R=null;keys.clear();okAt=0},stop(){A=null},get A(){return A},get fx(){return fx},birth,arrive,side,names:NAMES}}
