@@ -1,7 +1,7 @@
 // Draws Swarm with three.js: a floor on springs, liquid light, 24 creatures and the glow
 // The liquid follows Driftfield (MIT, (c) 2026 Louis Emmett). The blast recipe follows Neon Surge (MIT, (c) 2026 nnnnnnnnnke)
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js';
-import * as SEA from './sea.js';
+import * as SEA from './sea.js?v=2';
 const TAU=Math.PI*2, {sin,cos,min,max,abs,sqrt,exp,floor,round}=Math;
 export const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 const gon=(n,r=1,a=0,r2=r)=>Array.from({length:n},(_,i)=>{const q=a+i*TAU/n, R=i%2?r2:r;return[cos(q)*R,sin(q)*R]});
