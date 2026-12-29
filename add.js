@@ -39,14 +39,14 @@ if(!found.length){say('There are no songs in there. Pick the folder that has you
 say('Looking through your songs…');
 try{const have=new Map((await sure(()=>call('GET','/contents/'))).map(x=>[x.name,x.size]));
 // Songs on the other site show up in the drawer too. An identical size means the same song, even if it was renamed
-const sizes=new Set(have.values());try{const r=await fetch(API.replace('tape-drawer','marrow-and-rouge')+'/contents/');if(r.ok)for(const x of await r.json())if(TYPES.test(x.name))sizes.add(x.size)}catch{}
+let old=0;const sizes=new Set(have.values());try{const r=await fetch(API.replace('tape-drawer','marrow-and-rouge')+'/contents/');if(r.ok)for(const x of await r.json())if(TYPES.test(x.name))sizes.add(x.size)}catch{}
 for(const f of found.sort((a,b)=>a.name.length-b.name.length)){
 // Same name but a different song: keep both. Nothing in the drawer is ever replaced
 const dot=f.name.lastIndexOf('.'), stem=f.name.slice(0,dot), end=f.name.slice(dot);let name=f.name, i=2, same=f.size>1e5&&sizes.has(f.size);
 while(!same&&have.has(name)){if(have.get(name)===f.size){same=true;break}name=`${stem} (${i++})${end}`}
-const s={file:f,name,todo:false,note:''};if(same)s.note='Already there';else if(!f.size)s.note='Empty file';else if(f.size>MOST)s.note='Too big ('+mb(f.size)+')';else{s.todo=true;s.note='Ready';have.set(name,f.size);sizes.add(f.size)}list.push(s)}
+if(same){old++;continue}const s={file:f,name,todo:false,note:''};if(!f.size)s.note='Empty file';else if(f.size>MOST)s.note='Too big ('+mb(f.size)+')';else{s.todo=true;s.note='Ready';have.set(name,f.size);sizes.add(f.size)}list.push(s)}
 list.sort((a,b)=>b.todo-a.todo||a.name.localeCompare(b.name,undefined,{numeric:true}));show();const n=list.filter(s=>s.todo).length;
-say(n?`${songs(n)} ready to upload.`:'Nothing new to upload.');
+say((n?`${songs(n)} ready to upload.`:'Nothing new to upload.')+(old?` ${songs(old)} already in the drawer ${old===1?'is':'are'} hidden.`:''));
 const total=[...have.values()].reduce((a,b)=>a+b,0);if(n&&total>950e6)say(`${songs(n)} ready, but that brings the drawer to ${mb(total)}. GitHub’s limit for a site is about 1,000 MB, so choose fewer songs.`)
 }catch(x){say(trouble(x))}view()};
 
