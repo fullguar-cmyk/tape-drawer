@@ -161,7 +161,8 @@ let gp=null;try{gp=[...(navigator.getGamepads?.()||[])].find(q=>q?.connected&&q.
 if(stick.L){x=stick.L.dx;y=stick.L.dy}if(stick.R&&hypot(stick.R.dx,stick.R.dy)>.28){ax=stick.R.dx;ay=stick.R.dy}
 const m=hypot(x,y);if(m>1){x/=m;y/=m}inp.x=m<.12?0:x;inp.y=m<.12?0:y;inp.aim=hypot(ax,ay)>.2;
 if(!inp.aim&&mouse.on&&!far){const[wx,wy]=fx.toWorld(mouse.x,mouse.y);ax=wx-A.p.x;ay=wy-A.p.y;inp.aim=hypot(ax,ay)>.5}
-if(!inp.aim){const e=closest();if(e){ax=e.x+(e.vx||0)*.15-A.p.x;ay=e.y+(e.vy||0)*.15-A.p.y;inp.aim=true}}inp.ax=ax;inp.ay=ay}
+// Nothing aims for you. A TV remote has no second stick, so there you shoot the way you fly
+if(!inp.aim&&far){const go=hypot(inp.x,inp.y)>.3;ax=go?inp.x:cos(A.p.a);ay=go?inp.y:sin(A.p.a);inp.aim=true}inp.ax=ax;inp.ay=ay}
 // Plays by itself behind the menu
 function bot(){const p=A.p;let x=0,y=0;for(const e of A.foes){const dx=p.x-e.x,dy=p.y-e.y,d=hypot(dx,dy)||1;if(d<10){const f=(10-d)/d*(e.s>0?.5:1.4);x+=dx/d*f;y+=dy/d*f}}for(const b of A.bad){const dx=p.x-b.x,dy=p.y-b.y,d=hypot(dx,dy)||1;if(d<7){const s=dx*b.vy-dy*b.vx>0?1:-1;x+=(dx/d-b.vy/12*-s)*(7-d)/3;y+=(dy/d+b.vx/12*-s)*(7-d)/3}}if(A.boss){const dx=p.x-A.boss.x,dy=p.y-A.boss.y,d=hypot(dx,dy)||1;if(d<14){x+=dx/d*3;y+=dy/d*3}}
 let n=null,m=16;for(const q of A.notes){const d=hypot(q.x-p.x,q.y-p.y);if(d<m){m=d;n=q}}if(n){x+=(n.x-p.x)/m*.7;y+=(n.y-p.y)/m*.7}x-=(p.x/fx.w)**5*4+p.x*.012;y-=(p.y/fx.h)**5*4+p.y*.012;const l=hypot(x,y);inp.x=l>.15?x/max(1,l):0;inp.y=l>.15?y/max(1,l):0;const e=closest();inp.aim=!!e;if(e){inp.ax=e.x-p.x;inp.ay=e.y-p.y}
