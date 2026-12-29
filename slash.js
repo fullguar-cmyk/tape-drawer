@@ -31,7 +31,7 @@ const gateG=new T.TorusGeometry(4.1,.05,8,72), gates=pal.map(c=>{const m=new T.M
 const goal=new T.LineSegments(new T.EdgesGeometry(new T.PlaneGeometry(5,4)),new T.LineBasicMaterial({color:'#fff',transparent:true,opacity:.16}));goal.position.set(0,1.45,.5);s.add(goal);
 const place=(n,t,o)=>o.set((n.c-1.5)*1.22,.1+n.y*1.35,-(n.t-t)*SPEED), v=new T.Vector3(), q=new T.Vector3(), hue=new T.Color();let W=1,H=1,was=0,beat=0,kick=0;
 return{
-size(w,h){W=w;H=h;gl.setPixelRatio(Math.min(devicePixelRatio||1,1.75));gl.setSize(w,h,false);cam.aspect=w/h;cam.fov=Math.max(48,2*Math.atan(.43/cam.aspect)*180/Math.PI);cam.updateProjectionMatrix()},
+size(w,h,k=2){W=w;H=h;gl.setPixelRatio(Math.min(devicePixelRatio||1,1.75,k));gl.setSize(w,h,false);cam.aspect=w/h;cam.fov=Math.max(48,2*Math.atan(.43/cam.aspect)*180/Math.PI);cam.updateProjectionMatrix()},
 reset(see){for(const b of bits)b.visible=false;for(const f of fly)f.l=0;spots.fill(99);sg.attributes.position.needsUpdate=true;flash.material.opacity=0;was=-9;s.background=see?null:new T.Color(SKY);s.fog.near=see?1e5:24;s.fog.far=see?1e6:74;towers.visible=sun.visible=aura.visible=stars.visible=!see;road.material.opacity=see?.72:1},
 // Where a block is on the screen. Late and early blocks are judged at the front
 where(n,t){place(n,t,v);v.z=Math.max(-2.5,Math.min(1.5,v.z))+.5;q.copy(v);q.x+=.5;v.project(cam);q.project(cam);return{x:(v.x+1)/2*W,y:(1-v.y)/2*H,r:Math.max(34,(q.x-v.x)/2*W*1.5)}},
