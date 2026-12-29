@@ -77,8 +77,8 @@ else if(kind<2.5){float R=length(g);float an=atan(g.y,g.x)/6.28318;a=ln(R/1.5,.3
 else{float w=g.y+sin(g.x*.32+t*.35)*1.1;a=ln(w/1.9,.35);b=max(ln(w/9.5,.8),ln(g.x/9.5,.5));}
 float n=exp(-dot(g-me,g-me)/90.), hh=clamp(h,0.,2.5), in_=1.-smoothstep(-.02,.02,out_);
 vec3 c=vec3(.017,.009,.021)+ca*.012;
-// The visualizer is the floor. Its brightness is held down so creatures stay clear, and blasts and your ship light it up
-float vis=step(.001,vizK);if(vis>.5){vec2 u=(g-eye.xy*.6)/eye.zw*.47+.5;if(swirl>0.)u-=clamp(texture2D(velT,g/hf*.5+.5).xy,-1.5,1.5)*swirl;vec3 m=texture2D(vizT,u).rgb*gain;m=max(vec3(0.),mix(vec3(dot(m,vec3(.3,.55,.15))),m,1.5));float L=max(m.r,max(m.g,m.b))+1e-4;vec3 hue=m/L;hue=mix(mix(cb,ca,smoothstep(.2,.9,L)),hue,smoothstep(.08,.5,1.-min(hue.r,min(hue.g,hue.b))));c+=hue*pow(1.-exp(-L*1.9),1.7)*vizK*(1.+hh*1.5+n*.25+beat*.3);}
+// The visualizer is the floor. It stays dark around your ship and brightens toward the walls, so creatures stay clear
+float vis=step(.001,vizK);if(vis>.5){vec2 u=(g-eye.xy*.6)/eye.zw*.47+.5;if(swirl>0.)u-=clamp(texture2D(velT,g/hf*.5+.5).xy,-1.5,1.5)*swirl;vec3 m=texture2D(vizT,u).rgb*gain;m=max(vec3(0.),mix(vec3(dot(m,vec3(.3,.55,.15))),m,1.5));float L=max(m.r,max(m.g,m.b))+1e-4;vec3 hue=m/L;hue=mix(mix(cb,ca,smoothstep(.2,.9,L)),hue,smoothstep(.08,.5,1.-min(hue.r,min(hue.g,hue.b))));float rim=max(abs(g.x)/hf.x,abs(g.y)/hf.y);c+=hue*pow(1.-exp(-L*1.5),1.5)*vizK*(1.+hh*1.3+beat*.25)*mix(.4,1.,smoothstep(4.,15.,distance(g,me)))*mix(.8,1.9,smoothstep(.62,1.,rim));}
 c+=(ca*a*(.10+n*.12+beat*.05)+cb*b*(.12+n*.13+beat*.15))*(1.-vis*.35);c+=mix(cb,vec3(1.,.95,.85),.35)*(a*.7+b*.9+.05)*hh;
 if(dyeK>0.){vec3 d=texture2D(dyeT,g/hf*.5+.5).rgb*dyeK;c+=d/(1.+d)*(.42+a*.5);}
 c*=in_;float wall=exp(-abs(out_)*3.2), fw=1.-smoothstep(.06,.2,abs(out_));vec3 wc=mix(cb,vec3(1.,.16,.1),edge*exp(-dot(g-me,g-me)/260.));
