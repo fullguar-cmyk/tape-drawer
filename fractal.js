@@ -1,27 +1,29 @@
 // An endless dive into the Mandelbrot set, drawn with WebGL2.
 // The deep maths (perturbation with rebasing) is drawn once per doubling into square "plates" that hold data, not colour.
 // Every screen frame then colours and lights the plates from the music, so motion stays smooth at any depth.
-// Each place is a tiny copy of the whole set. The next dive starts inside it, so the zoom never cuts.
+// Each path flies up to one hidden copy of the set, into its edge, and on to another copy inside. The next path starts in there, so the zoom never cuts.
 // name, x, y, period, size x, size y, most steps
 const PLACES=[
-['Seahorse valley','-0.745888497355373786401539639877','0.132961134579617889783180274281',53,-2.2118847785e-10,-1.6424012445e-10,1266],
-['Seahorse valley','-0.746419041312445526694798564199','0.135132761439389519382918577533',141,-3.0033848810e-11,3.0688768417e-10,1884],
-['Curling tails','-0.796617614368506691097117690183','0.166344558077971340942292175655',55,-1.6773874712e-11,2.6481303681e-10,1212],
-['Curling tails','-0.795095816591831984684246255181','0.161059039219018676568558911516',72,5.4205031226e-11,-1.4975160865e-10,1338],
-['Curling tails','-0.795344549098101457537881345493','0.162557532015217776257914824745',51,-3.2634081866e-10,-4.9810890746e-10,1212],
-['Curling tails','-0.794881714350353300751294759420','0.161900654381638287705732956567',77,4.7511960379e-10,2.1583081970e-10,1338],
-['Elephant valley','0.304568093181109255872882650859','0.020040858643535977894444665417',34,-2.3789263680e-10,1.9363921789e-10,906],
-['Ice needles','-1.410164741338320271770509017851','-0.001696911842065996325517429687',43,-2.8340012779e-10,-8.7131455177e-10,1026],
-['Ice needles','-1.410834005561268817098533790976','0.000902128575506377650160327761',55,1.7420445924e-10,-2.8447095641e-10,1080],
-['Star branches','-0.107302923217252648260863916446','0.960600202643245342296188134658',36,2.9867834285e-10,4.1403756778e-10,912],
-['Star branches','-0.083010683792544565921831898298','0.966749367642048991688092574666',39,-3.9205264000e-10,6.9126008908e-10,936],
-['Coral stars','-0.555721455130636866265406038848','-0.636517469003419280116458311516',58,2.3684673198e-10,2.0823418729e-10,1110],
-['Coral stars','-0.555601470248439770107547418637','-0.636836211294857928297755723083',57,1.1610384515e-10,1.3105421543e-10,1092],
-['Antennae','-1.774783648390817102484906085583','-0.005315134851783558675958560104',44,4.4831650173e-11,-5.6862058552e-13,1026],
-['Vines','-0.165488256275250313354542268281','1.040021040545065425309782465439',51,-1.5469794171e-11,6.8855486316e-11,1092],
-['Pinwheels','-0.936993770595791998099176245106','0.253466650031210875322647433726',55,1.1115386900e-10,1.2936708861e-10,1212],
-['Pinwheels','-0.919792901209912642464098830582','0.275050476405019182380441553177',45,-1.7801268999e-10,-4.0506002354e-10,1026],
-['Thorns','-0.237925473563710496676674164519','0.826225468665831957237818345600',48,-1.5232488650e-10,1.7790449641e-11,984]];
+['Coral reef','-0.273209442310060041337323720898','0.842191144553587912831634774219',70,-4.6912362796e-10,3.8765051947e-09,1184],
+['Antler maze','0.396507757276463713099978053912','0.603109924747346068702400076151',72,1.5952642968e-08,1.9126690196e-08,1229],
+['Lightning road','-0.174882590837901472635074346405','-1.071357779083123806317055729395',49,-4.2739791740e-08,-3.2790741573e-07,950],
+['Fern cross','-1.407908572351105880397295005817','0.136942648680693060269564179890',84,-2.1432927955e-10,1.4639405142e-10,1313],
+['Snow crown','-0.600493211863457303575381509554','0.664616275111246185594623261839',54,8.0646850856e-12,-5.1906187656e-12,1214],
+['Ember forest','0.446058364405947213107094660997','0.373939983812223189419798161793',66,-1.0494482404e-10,-6.4019621021e-10,1343],
+['Thorn star','-1.575931360052701243426428299665','0.000000000000000000000000000000',70,1.5586100876e-07,1.4598215226e-121,1205],
+['Feather gate','0.397277444856727431560299166922','-0.603291600603328207312666424509',66,4.6547933466e-12,1.4903853791e-12,1280],
+['Four winds','-1.765244692996266342292800629483','-0.011852918588720713269407542588',45,3.7942565655e-07,-2.0418689053e-07,950],
+['Violet ridge','-0.154107141945654752811113888392','1.039112992297485415948486768690',48,6.3255675377e-08,-5.5979281670e-08,971],
+['Frost lace','0.397296199117403373120765704331','0.604997611655834673429730402884',150,-2.8947816537e-12,1.0293592764e-11,2438],
+['Sun wheel','-0.039148262899290394851429963614','-0.985320985390885940668789039212',50,-6.1097306004e-12,-1.1630277649e-13,1124],
+['Fire canyon','0.387647371157124899975533443696','-0.568720158636369168787637451159',77,-1.2410051266e-08,-2.0375547419e-08,1223],
+['Night garden','-0.157254543472758717987938086295','-1.039231429444510928357309679976',100,-1.8053944640e-10,-1.8823431137e-10,1508],
+['Golden bridge','-0.157334300867813004469680265830','-1.039621529483792646830400864598',44,-1.4108646847e-08,2.8272009051e-08,1049],
+['Jade spiral','-0.154140812251845629692262234903','1.039386661100346360977523306521',40,-6.5641919797e-11,4.4264965266e-11,953],
+['Red river','-1.262712528359159862965444275578','-0.408392590936067278580076667793',105,6.0343833616e-12,2.6871454242e-12,1712],
+['Autumn maze','0.396582859022363205130912643543','-0.605251582003585003251351369539',72,8.4366803221e-09,4.6496849209e-09,1361],
+['Deep kelp','0.359763761815061244218116860755','0.685229092081099417391733734649',102,-2.2210158546e-12,-5.9313324134e-12,1724],
+['Dragon path','-0.152655341352108379748366624737','1.037843343913256377571248205371',48,-9.0030161647e-08,6.3114009241e-09,974]];
 // Colours run in a loop. Last one is the light on the edges
 const COLOURS=[
 ['#050316','#1b1464','#3a4fd8','#59c9f5','#fdf6d8','#ffb347','#c2402a','#3b0b3f','#fff1c9'],
@@ -65,7 +67,7 @@ B=vec4(.5+.5*n*fade,mix(s0,s,clamp(1.-lg,0.,1.)),shallow?pow(smoothstep(2.3,1.,l
 // fine noise hides the steps between stored values
 uvec3 h=uvec3(gl_FragCoord.xy,7u)*uvec3(1597334677u,3812015801u,2798796415u);h=(h.x^h.y^h.z)*uvec3(1597334677u,3812015801u,2798796415u);h^=h>>15;h*=2246822519u;h^=h>>13;
 vec3 e=vec3(h)/4294967296.-.5;A.xyz+=e/1023.;B.xyz+=e.yzx/255.;}`;
-const PAINT=HEAD+`uniform sampler2D a0,b0,a1,b1,a2,b2,lut,bars;uniform vec2 res;uniform float part,rot,twist,punch,drift,pal,pal2,mixp,lamp,bass,mid,high,beat,shine;uniform vec3 rings;uniform float show,third,hollow;
+const PAINT=HEAD+`uniform sampler2D a0,b0,a1,b1,a2,b2,lut,bars;uniform vec2 res;uniform float part,rot,twist,punch,drift,pal,pal2,mixp,lamp,bass,mid,high,beat,shine;uniform vec3 rings;uniform float show,second,third,hollow;
 out vec4 o;
 const float TAU=6.2831853;
 vec4 A,B;
@@ -75,7 +77,7 @@ vec3 edge(){return mix(texelFetch(lut,ivec2(512,int(pal)),0).rgb,texelFetch(lut,
 void main(){
 vec2 p=(gl_FragCoord.xy*2.-res)/length(res);float r=length(p),lr=log2(max(r,1e-4));
 float an=rot+twist*lr;vec2 q=mat2(cos(an),sin(an),-sin(an),cos(an))*p*punch*exp2(-part);
-A=B=vec4(0);lay(a0,b0,q,0.,1.);lay(a1,b1,q*2.,1.,1.);if(third>.5)lay(a2,b2,q*4.,2.,smoothstep(0.,.6,part));
+A=B=vec4(0);lay(a0,b0,q,0.,1.);if(second>.5)lay(a1,b1,q*2.,1.,1.);if(third>.5)lay(a2,b2,q*4.,2.,smoothstep(0.,.6,part));
 vec2 c=A.xy*2.-1.,n=B.xy*2.-1.;float amp=min(1.,length(c)),t=atan(c.y,c.x)/TAU,de=exp2(A.z),on=B.w;
 // colour, washed to the average where the detail is finer than a pixel
 float pos=fract(t+drift)*511./513.+.5/513.;
@@ -98,14 +100,16 @@ col*=on;
 // inside the black there is only sound: rings of it, bass in the middle
 float hear=textureLod(bars,vec2(clamp((lr+5.5)/6.,0.,1.),.5),0.).r,wave=.5+.5*cos(TAU*(lr*2.5-drift*9.));
 col+=dye(fract(lr*.16-drift*1.5))*hear*hear*(.25+.75*wave*wave)*(.07+hollow*1.1)*(1.-on)*smoothstep(-6.5,-3.,lr);
-o=vec4(col*show*(1.08-.42*r*r),1);}`;
+o=vec4(col*show*(1.05-.3*r*r),1);}`;
 const DOWN=HEAD+`uniform sampler2D src;uniform float first;out vec4 o;void main(){vec2 s=1./vec2(textureSize(src,0)),u=gl_FragCoord.xy*2.*s;vec3 c=(texture(src,u+s).rgb+texture(src,u-s).rgb+texture(src,u+vec2(s.x,-s.y)).rgb+texture(src,u+vec2(-s.x,s.y)).rgb)*.25;if(first>.5){float l=max(c.r,max(c.g,c.b));c*=smoothstep(.45,1.5,l);c=min(c,vec3(6));}o=vec4(c,1);}`;
 const UP=HEAD+`uniform sampler2D src;uniform vec2 to;out vec4 o;void main(){vec2 s=1./vec2(textureSize(src,0)),u=gl_FragCoord.xy/to;vec3 c=texture(src,u).rgb*4.;for(int i=-1;i<2;i+=2){c+=texture(src,u+vec2(i,0)*s).rgb*2.+texture(src,u+vec2(0,i)*s).rgb*2.+texture(src,u+vec2(i,i)*s).rgb+texture(src,u+vec2(i,-i)*s).rgb;}o=vec4(c/16.,1);}`;
-const LAST=HEAD+`uniform sampler2D src,glow;uniform vec2 res;uniform float seed,split,haze;out vec4 o;
+const LAST=HEAD+`uniform sampler2D src,glow;uniform vec2 res;uniform float seed,split,haze,rush;out vec4 o;
 vec3 film(vec3 x){x*=.92;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 float grain(vec2 p){return fract(52.9829189*fract(dot(p+seed*5.588,vec2(.06711056,.00583715))));}
 void main(){vec2 u=gl_FragCoord.xy/res,d=(u-.5)*split*dot(u-.5,u-.5);
-vec3 c=vec3(texture(src,u+d).r,texture(src,u).g,texture(src,u-d).b)+texture(glow,u).rgb*haze;
+// blur along the flight path, strongest at the edges, so the eye feels the speed
+vec3 c=vec3(0);float j=grain(gl_FragCoord.xy);for(int i=0;i<6;i++){vec2 v=u-(u-.5)*rush*(float(i)+j)/6.;c+=vec3(texture(src,v+d).r,texture(src,v).g,texture(src,v-d).b);}
+c=c/6.+texture(glow,u).rgb*haze;
 c=film(c);c=mix(12.92*c,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));
 o=vec4(c+(grain(gl_FragCoord.xy)-.5)*(1.6/255.),1);}`;
 // Exact start point, kept to 30 digits, then the reference path it follows
@@ -146,26 +150,29 @@ const orbit=tex(gl.NEAREST,gl.NEAREST);gl.texImage2D(gl.TEXTURE_2D,0,gl.RG32F,25
 const s={i,name,start,period,most,orbit,mini:[sx,sy],mid:[num(X),num(Y)],full:Math.log2(WIDE/size),end:start+Math.ceil(Math.log2(3.5/(.32*size)))};chain.push(s);return s}
 const at=g=>{for(let k=chain.length;k--;)if(chain[k].start<=g){while(g>=chain[chain.length-1].end){link(chain[chain.length-1].end);k=chain.length-1}return chain[k]}return chain[0]};
 
-let side=0, slots=[], job=null, ready=-1, zoom=.35, budget=60000, W=0, H=0, scene, sceneF, mips=[], show=0;
-function plates(n){for(const s of slots){gl.deleteTexture(s.a);gl.deleteTexture(s.b);gl.deleteFramebuffer(s.f)}side=n;const levels=Math.floor(Math.log2(n))+1;
-slots=Array.from({length:SLOTS},()=>{const a=tex(gl.LINEAR_MIPMAP_LINEAR,gl.LINEAR);gl.texStorage2D(gl.TEXTURE_2D,levels,gl.RGB10_A2,n,n);const b=tex(gl.LINEAR_MIPMAP_LINEAR,gl.LINEAR);gl.texStorage2D(gl.TEXTURE_2D,levels,gl.RGBA8,n,n);return{a,b,f:target(a,b),g:-1}});
-ready=Math.floor(zoom)-1;job=null}
-function work(px){ // draw the next piece of the next plate
-const L=Math.floor(zoom);if(ready<L-1)ready=L-1;if(!job){if(ready+1>L+2)return false;const g=ready+1,s=at(g);job={g,s,y:0,n:g-s.start}}
-const{g,s,n}=job, slot=slots[g%SLOTS], ext=WIDE*2**-n;slot.g=-1;
+const SIDES=[512,768,1024,1280,1536,2048];
+let grade=phone?2:3, best=4, calmFor=0, slots=[], job=null, ready=-1, zoom=.35, cap=60000, base=.0167, late=0, W=0, H=0, scene, sceneF, mips=[], show=0;
+function fit(k,n){let s=slots[k];if(s?.n===n)return s;if(s){gl.deleteTexture(s.a);gl.deleteTexture(s.b);gl.deleteFramebuffer(s.f)}const levels=Math.floor(Math.log2(n))+1;
+const a=tex(gl.LINEAR_MIPMAP_LINEAR,gl.LINEAR);gl.texStorage2D(gl.TEXTURE_2D,levels,gl.RGB10_A2,n,n);const b=tex(gl.LINEAR_MIPMAP_LINEAR,gl.LINEAR);gl.texStorage2D(gl.TEXTURE_2D,levels,gl.RGBA8,n,n);return slots[k]={n,a,b,f:target(a,b),g:-1}}
+const has=g=>slots[g%SLOTS]?.g===g;
+function work(px,dt){ // draw the next piece of the next plate
+const L=Math.floor(zoom);if(ready<L-1){ready=L-1;job=null}if(!job){if(ready+1>L+2)return false;const g=ready+1,s=at(g);job={g,s,y:0,n:g-s.start,slot:fit(g%SLOTS,SIDES[grade]),spent:0}}
+const{g,s,n,slot}=job, side=slot.n, ext=WIDE*2**-n;slot.g=-1;job.spent+=dt;
 gl.bindFramebuffer(gl.FRAMEBUFFER,slot.f);gl.viewport(0,0,side,side);
 if(n>s.full+3){gl.clearBufferfv(gl.COLOR,0,[.5,.5,0,1]);gl.clearBufferfv(gl.COLOR,1,[.5,.5,.5,0]);job.y=side}
-else{const rows=Math.max(4,Math.min(side-job.y,Math.round(px/side)));gl.useProgram(plate.p);bind(plate,'orbit',0,s.orbit);const u=plate.u;gl.uniform1f(u.ext,ext);gl.uniform1f(u.side,side);gl.uniform2f(u.mid,...s.mid);gl.uniform2f(u.mini,...s.mini);gl.uniform1i(u.period,s.period);gl.uniform1i(u.most,s.most);gl.uniform1i(u.shallow,n<9);
+else{const rows=Math.max(2,Math.min(side-job.y,Math.round(px/side)));gl.useProgram(plate.p);bind(plate,'orbit',0,s.orbit);const u=plate.u;gl.uniform1f(u.ext,ext);gl.uniform1f(u.side,side);gl.uniform2f(u.mid,...s.mid);gl.uniform2f(u.mini,...s.mini);gl.uniform1i(u.period,s.period);gl.uniform1i(u.most,s.most);gl.uniform1i(u.shallow,n<9);
 gl.enable(gl.SCISSOR_TEST);gl.scissor(0,job.y,side,rows);gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.SCISSOR_TEST);job.y+=rows}
-if(job.y>=side){for(const t of[slot.a,slot.b]){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);gl.generateMipmap(gl.TEXTURE_2D)}slot.g=ready=g;job=null}
+if(job.y>=side){for(const t of[slot.a,slot.b]){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);gl.generateMipmap(gl.TEXTURE_2D)}slot.g=ready=g;
+// Never slow the flight for sharpness: a slow device gets smaller plates, a fast one gets bigger ones
+if(dt&&n<=s.full+3){if(g-zoom<1.05&&show){grade=Math.max(0,grade-1);calmFor=0}else if(job.spent*3<1/Math.max(.3,speed)&&++calmFor>5&&grade<best){grade++;calmFor=0}}job=null}
 return true}
 function size(w,h){if(w===W&&h===H)return;W=canvas.width=w;H=canvas.height=h;
-const want=Math.hypot(w,h)>1300&&!phone?2048:Math.hypot(w,h)>1050?1536:1024;if(!side||want>side)plates(want);
+const d=Math.hypot(w,h);best=d>1300?phone?4:5:d>1050?3:2;grade=Math.min(grade,best);
 for(const m of[scene&&{t:scene,f:sceneF},...mips])if(m){gl.deleteTexture(m.t);gl.deleteFramebuffer(m.f)}
 const make=(x,y)=>{const t=tex(gl.LINEAR,gl.LINEAR);if(soft)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,x,y,0,gl.RGBA,gl.HALF_FLOAT,null);else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,x,y,0,gl.RGBA,gl.UNSIGNED_BYTE,null);return{t,f:target(t),x,y}};
 const m=make(w,h);scene=m.t;sceneF=m.f;mips=[];for(let x=w,y=h,i=0;i<6&&Math.min(x,y)>12;i++){x=Math.max(1,x>>1);y=Math.max(1,y>>1);mips.push(make(x,y))}}
 
-let rot=Math.random()*6, drift=Math.random(), lamp=Math.random()*6, twist=0, speed=.2, pal=0, pal2=0, mixp=1, shine=1, held=0, ringAt=[9,9,9], ringN=0, seed=0;
+let rot=Math.random()*6, drift=Math.random(), lamp=Math.random()*6, twist=0, speed=1, energy=.5, beat=0, rush=0, pal=0, pal2=0, mixp=1, shine=1, held=0, ringAt=[9,9,9], ringN=0, seed=0;
 const next=()=>{pal=pal2;let n;do n=Math.floor(Math.random()*COLOURS.length);while(n===pal);pal2=n;mixp=0;shine=.7+Math.random()*.8;held=0};
 link(0);pal2=Math.floor(Math.random()*COLOURS.length);pal=pal2;
 let dead=false;canvas.addEventListener('webglcontextlost',()=>{dead=true});
@@ -174,30 +181,34 @@ get dead(){return dead},
 get name(){return at(Math.floor(zoom+1)).name},
 size,look:next,
 render(a){
-const dt=a.dt*a.pace, L0=Math.floor(zoom), waiting=ready<L0+1;
-// Spare time goes to the next plate. Back off if the screen starts to stutter
-if(a.gap>.026)budget=Math.max(12000,budget*.8);else if(a.gap>0&&a.gap<.0195)budget=Math.min(1.2e6,budget*1.04);
-if(waiting){for(let i=0;i<3;i++)work(budget*1.5)}else work(budget);
-const n0=at(L0), n=zoom-n0.start, hush=n>n0.full-.5||n<2.5&&n0.start>0;
-const want=(.17+a.bass*.3+a.beat*.22)*(hush?1.9:1+.9*Math.max(0,Math.min(1,(8-n)/3)));speed+=(want-speed)*Math.min(1,a.dt*4);
-zoom=Math.min(zoom+speed*dt*Math.max(0,Math.min(1,(ready-zoom-1)*3+.05)),Math.max(zoom,ready-.001));
+const dt=a.dt*a.pace, L0=Math.floor(zoom), hit=a.beats?a.tick:a.hit;beat=hit?1:beat*Math.exp(-a.dt*4.5);energy+=(a.bass*.6+a.mid*.9-energy)*Math.min(1,a.dt*.9);
+// Spare time goes to the next plate: only as much as it needs, and less if the screen starts to stutter
+const gap=a.gap||0;if(gap>.004)base=Math.min(base*1.003,Math.max(.006,gap));late=gap>base*1.7||gap>.036?late+1:0;if(late>1)cap=Math.max(12000,cap*.75);else cap=Math.min(1.5e6,cap*1.02);
+if(!show)for(let i=0;i<3&&ready<L0+1;i++)work(cap*1.5,a.dt/3);
+else{const g=job?job.g:ready+1, side=job?job.slot.n:SIDES[grade], left=(side-(job?job.y:0))*side, time=Math.max(.05,(g-1.2-zoom)/Math.max(.3,speed));work(Math.min(cap,Math.max(side*4,left/time*Math.max(.004,a.dt)*1.5)),a.dt)}
+// The flight: a surge on every beat, so it runs at the song's own tempo
+const n0=at(L0), n=zoom-n0.start, hush=n>n0.full-.3||n<1.5&&n0.start>0;
+let step;if(a.beats){const t=a.bpm/60;step=a.move*Math.max(.8,Math.min(1.5,.72*t))/t}else step=a.dt*(.45+1.5*beat);
+step*=a.pace*(.75+.5*Math.min(1,energy))*(hush?1.6:1);
+const was=zoom;if(has(L0))zoom=Math.min(zoom+step,Math.max(zoom,ready+.97));
+const now=a.dt?(zoom-was)/a.dt:0;speed+=(now-speed)*Math.min(1,a.dt*.8);rush+=(now-rush)*Math.min(1,a.dt*18);
 const L=Math.floor(zoom), s=at(L), S=[0,1,2].map(j=>slots[(L+j)%SLOTS]);while(chain.length>1&&chain[1].start<=L){gl.deleteTexture(chain[0].orbit);chain.shift()}
-if(S[0].g===L&&S[1].g===L+1)show=Math.min(1,show+a.dt*1.4);
+if(has(L)&&has(L+1))show=Math.min(1,show+a.dt*1.4);
 // New colours every so often, on a beat
-held+=a.dt;mixp=Math.min(1,mixp+a.dt/2.2);if(held>26&&a.hit&&mixp>=1)next();
-rot+=dt*(.035+a.mid*.10);drift+=dt*(.012+a.mid*.045+a.beat*.05);lamp+=dt*(.25+a.high*.6);twist+=((a.bass-.4)*.10-twist)*Math.min(1,dt*1.2);
-if(a.hit){ringAt[ringN]=0;ringN=(ringN+1)%3}ringAt=ringAt.map(v=>v+a.dt);
+held+=a.dt;mixp=Math.min(1,mixp+a.dt/2.2);if(held>26&&hit&&mixp>=1)next();
+rot+=dt*(.02+a.mid*.04);drift+=dt*(.006+a.mid*.02+beat*.05);lamp+=dt*(.25+a.high*.6);twist+=((a.bass-.4)*.10-twist)*Math.min(1,dt*1.2);
+if(hit&&a.bass>.08){ringAt[ringN]=0;ringN=(ringN+1)%3}ringAt=ringAt.map(v=>v+a.dt);
 for(let i=0;i<64;i++){calm[i]+=(a.bars[i]-calm[i])*Math.min(1,a.dt*(a.bars[i]>calm[i]?22:6));bytes[i]=calm[i]}
 gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,bars);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,64,1,gl.RED,gl.UNSIGNED_BYTE,bytes);
-if(S[0].g!==L||S[1].g!==L+1){if(!show){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT)}return}
+if(!has(L)||!show){if(!show){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT)}return}
 const deep=zoom-s.start-s.full, young=s===chain[0]&&s.start===0?9:zoom-s.start, bump=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)}, hush0=Math.max(bump(.2,1.6,deep),1-bump(-.5,1.5,young));
-const third=S[2].g===L+2?S[2]:S[1], u=paint.u;
+const two=has(L+1), three=two&&has(L+2), u=paint.u;
 gl.bindFramebuffer(gl.FRAMEBUFFER,sceneF);gl.viewport(0,0,W,H);gl.useProgram(paint.p);
-[S[0],S[1],third].forEach((x,j)=>{bind(paint,'a'+j,j*2,x.a);bind(paint,'b'+j,j*2+1,x.b)});bind(paint,'lut',6,lut);bind(paint,'bars',7,bars);
-const f={part:zoom-L,rot,twist,punch:1-.022*a.beat*a.pace,drift:drift%2,pal,pal2,mixp:mixp*mixp*(3-2*mixp),lamp,bass:a.bass,mid:a.mid,high:a.high,beat:a.beat*a.pace,shine,show:show*show,hollow:hush0};for(const k in f)gl.uniform1f(u[k],f[k]);
-gl.uniform1f(u.third,third===S[2]?1:0);gl.uniform2f(u.res,W,H);gl.uniform3f(u.rings,...ringAt.map(v=>-6+v*9));gl.drawArrays(gl.TRIANGLES,0,3);
+[S[0],two?S[1]:S[0],three?S[2]:S[0]].forEach((x,j)=>{bind(paint,'a'+j,j*2,x.a);bind(paint,'b'+j,j*2+1,x.b)});bind(paint,'lut',6,lut);bind(paint,'bars',7,bars);
+const f={part:zoom-L,rot,twist,punch:1-.022*beat*a.pace,drift:drift%2,pal,pal2,mixp:mixp*mixp*(3-2*mixp),lamp,bass:a.bass,mid:a.mid,high:a.high,beat:beat*a.pace,shine,show:show*show,hollow:hush0};for(const k in f)gl.uniform1f(u[k],f[k]);
+gl.uniform1f(u.second,+two);gl.uniform1f(u.third,+three);gl.uniform2f(u.res,W,H);gl.uniform3f(u.rings,...ringAt.map(v=>-6+v*9));gl.drawArrays(gl.TRIANGLES,0,3);
 // Glow
 gl.useProgram(down.p);let from=scene;mips.forEach((m,i)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,m.f);gl.viewport(0,0,m.x,m.y);bind(down,'src',0,from);gl.uniform1f(down.u.first,i?0:1);gl.drawArrays(gl.TRIANGLES,0,3);from=m.t});
 gl.useProgram(up.p);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);for(let i=mips.length-1;i>0;i--){const m=mips[i-1];gl.bindFramebuffer(gl.FRAMEBUFFER,m.f);gl.viewport(0,0,m.x,m.y);bind(up,'src',0,mips[i].t);gl.uniform2f(up.u.to,m.x,m.y);gl.drawArrays(gl.TRIANGLES,0,3)}gl.disable(gl.BLEND);
-gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.useProgram(last.p);bind(last,'src',0,scene);bind(last,'glow',1,mips[0].t);gl.uniform2f(last.u.res,W,H);gl.uniform1f(last.u.seed,seed=(seed+1)%64);gl.uniform1f(last.u.split,.003+a.beat*a.pace*.008);gl.uniform1f(last.u.haze,.11+a.bass*.05);gl.drawArrays(gl.TRIANGLES,0,3)}
+gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.useProgram(last.p);bind(last,'src',0,scene);bind(last,'glow',1,mips[0].t);gl.uniform2f(last.u.res,W,H);gl.uniform1f(last.u.seed,seed=(seed+1)%64);gl.uniform1f(last.u.split,.003+beat*a.pace*.008);gl.uniform1f(last.u.haze,.11+a.bass*.05);gl.uniform1f(last.u.rush,Math.min(.05,rush*.014));gl.drawArrays(gl.TRIANGLES,0,3)}
 }}
