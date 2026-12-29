@@ -12,8 +12,10 @@ if(heard.has(url))return heard.get(url);
 const r=await fetch(url);if(!r.ok)throw 0;const raw=await r.arrayBuffer(), au=await new(window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,RATE).decodeAudioData(raw);
 const a=au.getChannelData(0), b=au.numberOfChannels>1?au.getChannelData(1):a, n=Math.floor((a.length-FFT)/HOP);if(n<400)throw 0;
 const BINS=400, edge=[7,30,120,BINS], flux=[0,1,2,3].map(()=>new Float32Array(n)), tone=new Float32Array(n), loud=new Float32Array(n), old=[0,1,2,3].map(()=>new Float32Array(BINS)), re=new Float32Array(FFT), im=new Float32Array(FFT);
-const row=(i,mag)=>{const now=old[i&3], was=old[(i+2)&3];let band=0,sum=0,at=0,all=0;
-for(let k=1;k<BINS;k++){if(k>=edge[band])band++;const m=mag(k);all+=m;const v=Math.log1p(m*.4), d=v-was[k];if(d>0){flux[band][i]+=d;sum+=d;at+=d*Math.log2(k)}now[k]=v}
+// What each moment sounds like: 14 tone bands and the 12 notes of the scale. The plan uses it to tell the parts of a song apart
+const DIM=26, feel=new Float32Array(n*DIM), band=new Uint8Array(BINS), note=new Int8Array(BINS).fill(-1);for(let k=1;k<BINS;k++){band[k]=Math.min(13,Math.floor(Math.log2(k)*1.65));const f=k*RATE/FFT;if(f>190&&f<2200)note[k]=((Math.round(12*Math.log2(f/440))%12)+12)%12}
+const row=(i,mag)=>{const now=old[i&3], was=old[(i+2)&3];let part=0,sum=0,at=0,all=0;
+for(let k=1;k<BINS;k++){if(k>=edge[part])part++;const m=mag(k);all+=m;feel[i*DIM+band[k]]+=m;if(note[k]>=0)feel[i*DIM+14+note[k]]+=m;const v=Math.log1p(m*.4), d=v-was[k];if(d>0){flux[part][i]+=d;sum+=d;at+=d*Math.log2(k)}now[k]=v}
 tone[i]=sum?at/sum:0;loud[i]=all};
 let clock=performance.now();
 for(let i=0;i<n;i+=2){const p=i*HOP;for(let k=0;k<FFT;k++){re[k]=(a[p+k]+b[p+k])*han[k];im[k]=(a[p+HOP+k]+b[p+HOP+k])*han[k]||0}
@@ -35,6 +37,8 @@ let mean=0;for(const v of loud)mean+=v;mean/=n;const near=smooth(loud,20), slots
 for(let i=0;i+1<beats.length;i++)for(let q=0;q<4;q++){const c=beats[i]+(beats[i+1]-beats[i])*q/4;let p=Math.round(c),m=0;for(let k=Math.max(0,p-3);k<=Math.min(n-1,p+3);k++)if(env[k]>m){m=env[k];p=k}
 slots.push({t:((m>.6?p:c)*HOP+FFT*.5)/RATE,q,m,tone:tone[p],live:near[Math.round(c)]>mean*.12})}
 const bars=[];const lo=smooth(flux[0],6);let top=0;for(const v of lo)top=Math.max(top,v);for(let i=0;i<n;i+=8)bars.push(lo[i]/top);
-const out={slots,beats:beats.map(x=>(x*HOP+FFT*.5)/RATE),bars,step:8/FPS,bpm:FPS*60/per};heard.set(url,out);return out}
+const each=[], vol=[];for(let j=0;j<beats.length;j++){const a=beats[j], b=Math.max(a+1,Math.min(n,beats[j+1]??a+per)), v=new Float32Array(DIM);let l=0;for(let i=a;i<b;i++){l+=loud[i];for(let k=0;k<DIM;k++)v[k]+=feel[i*DIM+k]}
+let top=1e-6;for(let k=14;k<DIM;k++)top=Math.max(top,v[k]);for(let k=0;k<14;k++)v[k]=Math.log1p(v[k]/(b-a));for(let k=14;k<DIM;k++)v[k]/=top;each.push(v);vol.push(Math.log1p(l/(b-a)))}
+const out={feel:each,vol,slots,beats:beats.map(x=>(x*HOP+FFT*.5)/RATE),bars,step:8/FPS,bpm:FPS*60/per};heard.set(url,out);return out}
 document.body.append(Object.assign(document.createElement('script'),{src:'arcade.js'}));
 }
