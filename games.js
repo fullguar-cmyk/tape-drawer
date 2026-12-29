@@ -27,9 +27,9 @@ const cos=new Float32Array(FFT/2), sin=new Float32Array(FFT/2), han=new Float32A
 for(let i=0;i<FFT;i++){if(i<FFT/2){cos[i]=Math.cos(2*Math.PI*i/FFT);sin[i]=Math.sin(2*Math.PI*i/FFT)}han[i]=.5-.5*Math.cos(2*Math.PI*i/FFT);for(let b=0;b<10;b++)if(i>>b&1)rev[i]|=1<<9-b}
 function fft(r,m){for(let i=0;i<FFT;i++){const j=rev[i];if(j>i){let q=r[i];r[i]=r[j];r[j]=q;q=m[i];m[i]=m[j];m[j]=q}}
 for(let n=2;n<=FFT;n*=2)for(let h=n/2,s=FFT/n,i=0;i<FFT;i+=n)for(let j=0,k=0;j<h;j++,k+=s){const a=i+j,b=a+h,x=r[b]*cos[k]+m[b]*sin[k],y=m[b]*cos[k]-r[b]*sin[k];r[b]=r[a]-x;m[b]=m[a]-y;r[a]+=x;m[a]+=y}}
-const rest=()=>new Promise(f=>setTimeout(f));
-const heard=new Map();
-async function listen(url,say){
+const rest=n=>new Promise(f=>n<40&&!document.hidden?requestAnimationFrame(f):setTimeout(f));
+const heard=new Map();window.beats=url=>listen(url,()=>{},7);
+async function listen(url,say,slice=40){
 if(heard.has(url))return heard.get(url);
 const r=await fetch(url);if(!r.ok)throw 0;const raw=await r.arrayBuffer(), au=await new(window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,RATE).decodeAudioData(raw);
 const a=au.getChannelData(0), b=au.numberOfChannels>1?au.getChannelData(1):a, n=Math.floor((a.length-FFT)/HOP);if(n<400)throw 0;
@@ -40,7 +40,7 @@ tone[i]=sum?at/sum:0;loud[i]=all};
 let clock=performance.now();
 for(let i=0;i<n;i+=2){const p=i*HOP;for(let k=0;k<FFT;k++){re[k]=(a[p+k]+b[p+k])*han[k];im[k]=(a[p+HOP+k]+b[p+HOP+k])*han[k]||0}
 fft(re,im);row(i,k=>Math.hypot(re[k]+re[FFT-k],im[k]-im[FFT-k])/2);if(i+1<n)row(i+1,k=>Math.hypot(im[k]+im[FFT-k],re[FFT-k]-re[k])/2);
-if(performance.now()-clock>40){say(i/n);await rest();clock=performance.now()}}
+if(performance.now()-clock>slice){say(i/n);await rest(slice);clock=performance.now()}}
 // One curve of how strongly something starts at each moment, evened out between loud and quiet parts
 const env=new Float32Array(n), gain=[1.5,1,1,.9];
 flux.forEach((f,j)=>{let m=0;for(const v of f)m+=v;m=m/n||1;for(let i=0;i<n;i++)env[i]+=f[i]/m*gain[j]});
@@ -51,7 +51,7 @@ const FPS=RATE/HOP;let per=43,best=-1;
 for(let l=Math.round(FPS*60/185);l<=FPS*60/62;l++){let s=0;for(let i=2*l;i<n;i++)s+=env[i]*(env[i-l]+.5*env[i-2*l]);s*=Math.exp(-.5*(Math.log2(l*110/60/FPS)/.7)**2);if(s>best){best=s;per=l}}
 // Follow the beat through the song, so drifting tempos still line up
 const sc=new Float32Array(n), from=new Int32Array(n).fill(-1);
-for(let i=0;i<n;i++){let m=0,w=-1;for(let j=Math.max(0,i-per*2);j<=i-(per>>1);j++){const v=sc[j]-90*Math.log((i-j)/per)**2;if(v>m){m=v;w=j}}sc[i]=env[i]+m;from[i]=w}
+const cost=Array.from({length:per*2+1},(_,k)=>90*Math.log(k/per)**2);for(let i=0;i<n;i++){let m=0,w=-1;for(let j=Math.max(0,i-per*2);j<=i-(per>>1);j++){const v=sc[j]-cost[i-j];if(v>m){m=v;w=j}}sc[i]=env[i]+m;from[i]=w}
 let e=n-1;for(let i=Math.max(0,n-per);i<n;i++)if(sc[i]>sc[e])e=i;const beats=[];for(;e>=0;e=from[e])beats.unshift(e);
 let mean=0;for(const v of loud)mean+=v;mean/=n;const near=smooth(loud,20), slots=[];
 for(let i=0;i+1<beats.length;i++)for(let q=0;q<4;q++){const c=beats[i]+(beats[i+1]-beats[i])*q/4;let p=Math.round(c),m=0;for(let k=Math.max(0,p-3);k<=Math.min(n-1,p+3);k++)if(env[k]>m){m=env[k];p=k}
