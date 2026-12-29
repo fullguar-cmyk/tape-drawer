@@ -8,7 +8,11 @@ let key='', list=[], busy=false, stop=false, live=null;
 try{key=localStorage.getItem(STORE)||''}catch{}
 $('make').href='https://github.com/settings/personal-access-tokens/new?'+new URLSearchParams({name:'Tape drawer uploads',description:'Lets my phone add songs to the tape drawer',target_name:'fullguar-cmyk',expires_in:'365',contents:'write'});
 const view=()=>{$('setup').hidden=!!key;$('pick').hidden=!key||busy;$('forget').hidden=!key||busy;
-const n=list.filter(s=>s.todo);$('up').hidden=!key||!busy&&!n.length;$('up').textContent=busy?'Stop':`Upload ${songs(n.length)} (${mb(n.reduce((t,s)=>t+s.file.size,0))})`;$('bar').hidden=!busy};
+const ready=list.filter(s=>s.todo), n=ready.filter(s=>s.on);for(const s of list)if(s.box){s.box.disabled=busy;s.box.hidden=!s.todo}all.hidden=busy||!key||ready.length<2;all.textContent=n.length===ready.length?'Untick all':'Tick all';$('up').hidden=!key||!busy&&!n.length;$('up').textContent=busy?'Stop':`Upload ${songs(n.length)} (${mb(n.reduce((t,s)=>t+s.file.size,0))})`;$('bar').hidden=!busy};
+// Ready songs have a tick box. Tap anywhere on the row to leave a song out
+document.head.append(Object.assign(document.createElement('style'),{textContent:'#files li{display:block;padding:0}#files li>*{display:flex;gap:14px;align-items:center;padding:12px 0;font-weight:500;-webkit-user-select:none;user-select:none}#files label{cursor:pointer}#files span{flex:1}#files input{flex:none;width:28px;height:28px;margin:0;accent-color:var(--ink)}'}));
+const all=Object.assign(document.createElement('button'),{type:'button',className:'quiet',hidden:true});$('up').after(all);
+all.onclick=()=>{const ready=list.filter(s=>s.todo), on=!ready.every(s=>s.on);for(const s of ready)s.box.checked=s.on=on;view()};
 const forget=()=>{key='';try{localStorage.removeItem(STORE)}catch{}};
 class Bad extends Error{constructor(status,after){super('GitHub said '+status);this.status=status;this.after=after}}
 // XHR, because fetch can't report how much has been sent
@@ -29,7 +33,7 @@ b.disabled=false};
 $('forget').onclick=()=>{forget();list=[];show();say('Key removed from this phone. To cancel it completely, delete it on GitHub too.');view()};
 $('dir').onclick=()=>$('dirIn').click();$('some').onclick=()=>$('someIn').click();
 
-function show(){$('files').textContent='';for(const s of list){const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('b');a.textContent=s.name;b.textContent=s.note;s.at=b;li.append(a,b);$('files').append(li)}}
+function show(){$('files').textContent='';for(const s of list){const li=document.createElement('li'),row=document.createElement(s.todo?'label':'div'),a=document.createElement('span'),b=document.createElement('b');a.textContent=s.name;b.textContent=s.note;s.at=b;if(s.todo){const c=s.box=Object.assign(document.createElement('input'),{type:'checkbox',checked:s.on});c.onchange=()=>{s.on=c.checked;view()};row.append(c)}row.append(a,b);li.append(row);$('files').append(li)}}
 const note=(s,t)=>{s.note=t;if(s.at)s.at.textContent=t};
 const trouble=e=>{if(e.status===401){forget();return'Your key has stopped working. Make a new one with the steps above.'}return e.status===0?'Couldn’t reach GitHub. Check your connection and try again.':e.status===403||e.status===404?'GitHub refused the key. Remove it below and make a new one.':'GitHub had a problem. Try again in a few minutes.'};
 
@@ -44,9 +48,9 @@ for(const f of found.sort((a,b)=>a.name.length-b.name.length)){
 // Same name but a different song: keep both. Nothing in the drawer is ever replaced
 const dot=f.name.lastIndexOf('.'), stem=f.name.slice(0,dot), end=f.name.slice(dot);let name=f.name, i=2, same=f.size>1e5&&sizes.has(f.size);
 while(!same&&have.has(name)){if(have.get(name)===f.size){same=true;break}name=`${stem} (${i++})${end}`}
-if(same){old++;continue}const s={file:f,name,todo:false,note:''};if(!f.size)s.note='Empty file';else if(f.size>MOST)s.note='Too big ('+mb(f.size)+')';else{s.todo=true;s.note='Ready';have.set(name,f.size);sizes.add(f.size)}list.push(s)}
+if(same){old++;continue}const s={file:f,name,todo:false,note:''};if(!f.size)s.note='Empty file';else if(f.size>MOST)s.note='Too big ('+mb(f.size)+')';else{s.todo=s.on=true;s.note='Ready';have.set(name,f.size);sizes.add(f.size)}list.push(s)}
 list.sort((a,b)=>b.todo-a.todo||a.name.localeCompare(b.name,undefined,{numeric:true}));show();const n=list.filter(s=>s.todo).length;
-say((n?`${songs(n)} ready to upload.`:'Nothing new to upload.')+(old?` ${songs(old)} already in the drawer ${old===1?'is':'are'} hidden.`:''));
+say((n?`${songs(n)} ready to upload.${n>1?' Tap a song to leave it out.':''}`:'Nothing new to upload.')+(old?` ${songs(old)} already in the drawer ${old===1?'is':'are'} hidden.`:''));
 const total=[...have.values()].reduce((a,b)=>a+b,0);if(n&&total>950e6)say(`${songs(n)} ready, but that brings the drawer to ${mb(total)}. GitHub’s limit for a site is about 1,000 MB, so choose fewer songs.`)
 }catch(x){say(trouble(x))}view()};
 
@@ -58,7 +62,7 @@ const c=await call('POST','/git/commits',{message:`Add ${songs(group.length)}`,t
 
 $('up').onclick=async()=>{
 if(busy){stop=true;live?.abort();$('up').disabled=true;say('Stopping…');return}
-const todo=list.filter(s=>s.todo), total=todo.reduce((t,s)=>t+s.file.size,0);busy=true;stop=false;view();
+const todo=list.filter(s=>s.todo&&s.on), total=todo.reduce((t,s)=>t+s.file.size,0);busy=true;stop=false;view();
 let sent=0, added=0, group=[], heavy=0, wrong=null, lock=null;const awake=async()=>{try{lock=await navigator.wakeLock.request('screen')}catch{}}, back=()=>{if(!document.hidden)awake()};
 awake();document.addEventListener('visibilitychange',back);onbeforeunload=e=>e.preventDefault();
 const flush=async()=>{if(!group.length)return;const g=group;group=[];heavy=0;await keep(g);for(const s of g){s.todo=false;note(s,'Added')}added+=g.length};
