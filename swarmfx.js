@@ -66,9 +66,9 @@ step(M.move,vel,{a:vel.r.texture,b:vel.r.texture,dt,k:.3});step(M.move,dye,{a:ve
 
 // ---- The floor: a net of springs. Blasts, shots and bass all pull on the same net ----
 const GAP=1.25, PAD=5;let nx=0,ny=0,ox,oy,ux,uy,hot,off=null,floorMesh=null;
-const FU={dyeT:{value:null},dyeK:{value:0},half:{value:new T.Vector2()},ca:{value:new T.Vector3()},cb:{value:new T.Vector3()},kind:{value:0},beat:{value:0},me:{value:new T.Vector2()},edge:{value:0},t:{value:0},song:{value:0}};
+const FU={dyeT:{value:null},dyeK:{value:0},half:{value:new T.Vector2()},ca:{value:new T.Vector3()},cb:{value:new T.Vector3()},kind:{value:0},beat:{value:0},me:{value:new T.Vector2()},edge:{value:0},vizT:{value:null},velT:{value:null},vizK:{value:0},eye:{value:new T.Vector4(0,0,1,1)},gain:{value:1},swirl:{value:0},t:{value:0},song:{value:0}};
 const floorMat=new T.ShaderMaterial({uniforms:FU,depthTest:false,depthWrite:false,vertexShader:`attribute vec3 o;varying vec2 g;varying float h;void main(){g=position.xy;h=o.z;gl_Position=projectionMatrix*modelViewMatrix*vec4(position.xy+o.xy,-min(6.,length(o.xy)*.9),1.);}`,
-fragmentShader:`uniform sampler2D dyeT;uniform float dyeK,kind,beat,edge,t,song;uniform vec2 hf,me;uniform vec3 ca,cb;varying vec2 g;varying float h;
+fragmentShader:`uniform sampler2D dyeT,vizT,velT;uniform float vizK,gain,swirl,dyeK,kind,beat,edge,t,song;uniform vec2 hf,me;uniform vec4 eye;uniform vec3 ca,cb;varying vec2 g;varying float h;
 float ln(float c,float w){float f=max(fwidth(c),1e-4);float d=abs(fract(c-.5)-.5)/f;return(1.-smoothstep(w,w+1.,d))*(1.-smoothstep(.2,.5,f));}
 void main(){vec2 q=abs(g)-hf;float out_=max(q.x,q.y);float a,b;
 if(kind<.5){a=max(ln(g.x/2.5,.35),ln(g.y/2.5,.35));b=max(ln(g.x/10.,.8),ln(g.y/10.,.8));}
@@ -76,7 +76,10 @@ else if(kind<1.5){vec2 r=vec2(g.x+g.y,g.x-g.y)*.7071;a=max(ln(r.x/2.8,.35),ln(r.
 else if(kind<2.5){float R=length(g);float an=atan(g.y,g.x)/6.28318;a=ln(R/1.5,.35);b=max(ln(R/7.5,.8),ln(an*12.,.5)*smoothstep(4.,9.,R));}
 else{float w=g.y+sin(g.x*.32+t*.35)*1.1;a=ln(w/1.9,.35);b=max(ln(w/9.5,.8),ln(g.x/9.5,.5));}
 float n=exp(-dot(g-me,g-me)/90.), hh=clamp(h,0.,2.5), in_=1.-smoothstep(-.02,.02,out_);
-vec3 c=vec3(.017,.009,.021)+ca*.012;c+=ca*a*(.10+n*.12+beat*.05)+cb*b*(.12+n*.13+beat*.15);c+=mix(cb,vec3(1.,.95,.85),.35)*(a*.7+b*.9+.05)*hh;
+vec3 c=vec3(.017,.009,.021)+ca*.012;
+// The visualizer is the floor. Its brightness is held down so creatures stay clear, and blasts and your ship light it up
+float vis=step(.001,vizK);if(vis>.5){vec2 u=(g-eye.xy*.6)/eye.zw*.47+.5;if(swirl>0.)u-=clamp(texture2D(velT,g/hf*.5+.5).xy,-1.5,1.5)*swirl;vec3 m=texture2D(vizT,u).rgb*gain;m=max(vec3(0.),mix(vec3(dot(m,vec3(.3,.55,.15))),m,1.5));float L=max(m.r,max(m.g,m.b))+1e-4;vec3 hue=m/L;hue=mix(mix(cb,ca,smoothstep(.2,.9,L)),hue,smoothstep(.08,.5,1.-min(hue.r,min(hue.g,hue.b))));c+=hue*pow(1.-exp(-L*1.9),1.7)*vizK*(1.+hh*1.5+n*.25+beat*.3);}
+c+=(ca*a*(.10+n*.12+beat*.05)+cb*b*(.12+n*.13+beat*.15))*(1.-vis*.35);c+=mix(cb,vec3(1.,.95,.85),.35)*(a*.7+b*.9+.05)*hh;
 if(dyeK>0.){vec3 d=texture2D(dyeT,g/hf*.5+.5).rgb*dyeK;c+=d/(1.+d)*(.42+a*.5);}
 c*=in_;float wall=exp(-abs(out_)*3.2), fw=1.-smoothstep(.06,.2,abs(out_));vec3 wc=mix(cb,vec3(1.,.16,.1),edge*exp(-dot(g-me,g-me)/260.));
 c+=wc*(wall*(.35+beat*.25+edge*.7)+fw*1.25);c+=ca*(1.-in_)*exp(-out_*1.1)*.05;gl_FragColor=vec4(c,1.);}`});
@@ -95,6 +98,12 @@ const flow=(x,y)=>{const[i,j]=cell(x,y).map(round);const k=max(0,min(ny-1,j))*nx
 function spring(dt){const n=min(3,max(1,round(dt*90))), h=min(dt,.05)/n;for(let s=0;s<n;s++){for(let j=1;j<ny-1;j++)for(let i=1,k=j*nx+1;i<nx-1;i++,k++){ux[k]+=((ox[k-1]+ox[k+1]+ox[k-nx]+ox[k+nx]-4*ox[k])*210-ox[k]*26-ux[k]*3.4)*h;uy[k]+=((oy[k-1]+oy[k+1]+oy[k-nx]+oy[k+nx]-4*oy[k])*210-oy[k]*26-uy[k]*3.4)*h}
 for(let k=0;k<ox.length;k++){ox[k]+=ux[k]*h;oy[k]+=uy[k]*h}}const a=off.array, fade=exp(-dt*3.6);for(let k=0;k<ox.length;k++){const m=ox[k]*ox[k]+oy[k]*oy[k];if(m>16){const q=4/sqrt(m);ox[k]*=q;oy[k]*=q}hot[k]*=fade;a[k*3]=ox[k];a[k*3+1]=oy[k];a[k*3+2]=hot[k]}off.needsUpdate=true}
 
+// ---- Soft shadows, so nothing gets lost against the visualizer ----
+const SM=700, sg=new T.InstancedBufferGeometry();sg.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));sg.setIndex([0,1,2,0,2,3]);const sp=new T.InstancedBufferAttribute(new Float32Array(SM*4),4);sp.setUsage(T.DynamicDrawUsage);sg.setAttribute('p',sp);let sn=0;
+const shades=new T.Mesh(sg,new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,vertexShader:'attribute vec4 p;varying vec2 v;varying float k;void main(){v=position.xy;k=p.w;gl_Position=projectionMatrix*modelViewMatrix*vec4(position.xy*p.z+p.xy,0.,1.);}',fragmentShader:'varying vec2 v;varying float k;void main(){float r=length(v);gl_FragColor=vec4(.008,.004,.012,k*(1.-smoothstep(.35,1.,r)));}'}));shades.frustumCulled=false;shades.renderOrder=2;scene.add(shades);
+const shade=(x,y,r,k)=>{if(!FU.vizK.value||sn>=SM)return;const i=sn++*4,a=sp.array;a[i]=x;a[i+1]=y;a[i+2]=r;a[i+3]=k};
+let film=null;const viz=c=>{film?.dispose();film=null;if(c){film=new T.CanvasTexture(c);film.generateMipmaps=false;film.minFilter=film.magFilter=T.LinearFilter;film.wrapS=film.wrapT=T.MirroredRepeatWrapping;film.colorSpace=T.NoColorSpace}else FU.vizK.value=0;FU.vizT.value=film};
+const vizDrawn=()=>{if(film)film.needsUpdate=true};
 // ---- Creatures: dark bodies with a bright edge, one batch per kind ----
 const beastMat=new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,vertexShader:'attribute float e;attribute vec4 p,c;varying float s;varying vec4 q;void main(){s=e;q=c;float a=p.z;vec2 w=mat2(cos(a),sin(a),-sin(a),cos(a))*position.xy*p.w+p.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(w,0.,1.);}',
 fragmentShader:'varying float s;varying vec4 q;void main(){gl_FragColor=s>.5?vec4(q.rgb*(1.5+max(0.,q.a-1.)),min(1.,q.a)):vec4(q.rgb*(.13+max(0.,q.a-1.)*.5),.9*min(1.,q.a));}'});
@@ -137,13 +146,13 @@ function size(w,h,k){if(!w||!h)return;W=w;H=h;K=min(devicePixelRatio||1,1.75,k);
 const V=new T.Vector3();
 const toWorld=(x,y)=>{V.set(x/W*2-1,1-y/H*2,.5).unproject(cam).sub(cam.position);const k=-cam.position.z/V.z;return[cam.position.x+V.x*k,cam.position.y+V.y*k]}, toScreen=(x,y)=>{V.set(x,y,0).project(cam);return[(V.x+1)/2*W,(1-V.y)/2*H]};
 // o: where the ship is, how hard the beat hits, how much paper, how hot the wall is
-function frame(dt,o){clock+=dt;spring(dt);pour(dt);FU.dyeT.value=dye?.r.texture||null;FU.dyeK.value=liquid&&dye?1.5:0;FU.beat.value=o.beat;FU.me.value.set(o.x,o.y);FU.edge.value=o.edge;FU.t.value=clock;
+function frame(dt,o){clock+=dt;spring(dt);pour(dt);FU.dyeT.value=dye?.r.texture||null;FU.dyeK.value=liquid&&dye?(film&&o.viz?1.1:1.5):0;FU.velT.value=vel?.r.texture||null;FU.swirl.value=liquid&&vel?.05:0;FU.vizK.value=film?o.viz||0:0;FU.gain.value=o.gain||1;FU.beat.value=o.beat;FU.me.value.set(o.x,o.y);FU.edge.value=o.edge;FU.t.value=clock;
 const mx=max(0,HX+3-view.w), my=max(0,HY+3-view.h), k=1-exp(-dt*7);const q=o.snap?1:k, [lx,ly]=o.see;look.x+=(max(-mx,min(mx,lx))-look.x)*q;look.y+=(max(-my,min(my,ly))-look.y)*q;
-const j=o.shake, sx=sin(clock*71)*j, sy=cos(clock*83)*j, tilt=.2;cam.position.set(look.x+sx,look.y+sy-view.d*sin(tilt),view.d*cos(tilt)*(1-o.beat*.006));cam.up.set(sin(clock*57)*j*.02,1,0);cam.lookAt(look.x+sx,look.y+sy,0);cam.updateMatrixWorld();
+const j=o.shake, sx=sin(clock*71)*j, sy=cos(clock*83)*j, tilt=.2;cam.position.set(look.x+sx,look.y+sy-view.d*sin(tilt),view.d*cos(tilt)*(1-o.beat*.006));cam.up.set(sin(clock*57)*j*.02,1,0);cam.lookAt(look.x+sx,look.y+sy,0);cam.updateMatrixWorld();FU.eye.value.set(look.x,look.y,view.w,view.h);
 for(const s of Object.values(sets)){s.geo.instanceCount=s.n;if(s.n){s.p.needsUpdate=s.c.needsUpdate=true;s.p.clearUpdateRanges();s.c.clearUpdateRanges();s.p.addUpdateRange(0,s.n*4);s.c.addUpdateRange(0,s.n*4)}s.n=0}
-qg.instanceCount=qn;for(const[a,n]of[[qp,4],[qd,2],[qk,4]]){a.clearUpdateRanges();a.addUpdateRange(0,qn*n);a.needsUpdate=true}qn=0;
+sg.instanceCount=sn;if(sn){sp.clearUpdateRanges();sp.addUpdateRange(0,sn*4);sp.needsUpdate=true}sn=0;qg.instanceCount=qn;for(const[a,n]of[[qp,4],[qd,2],[qk,4]]){a.clearUpdateRanges();a.addUpdateRange(0,qn*n);a.needsUpdate=true}qn=0;
 gl.setRenderTarget(full);gl.setClearColor(0,1);gl.clear();gl.render(scene,cam);const X=dim.uniforms.x.value, Y=blur.uniforms.x.value;
 X.set(1/full.width,1/full.height);run(dim,b1,{a:full.texture,k:.35});for(let i=0;i<1;i++){Y.set(1/b1.width,0);run(blur,b2,{a:b1.texture});Y.set(0,1/b1.height);run(blur,b1,{a:b2.texture})}
 X.set(1/b1.width,1/b1.height);run(dim,b3,{a:b1.texture,k:-.5});for(let i=0;i<2;i++){Y.set(1/b3.width,0);run(blur,b4,{a:b3.texture});Y.set(0,1/b3.height);run(blur,b3,{a:b4.texture})}
 last.uniforms.flash.value.set(...o.flash);run(last,null,{a:full.texture,b:b1.texture,c:b3.texture,ink:o.ink,t:clock,split:o.split})}
-return{size,arena,push,drag,flow,put,light,wire,frame,toWorld,toScreen,get w(){return HX},get h(){return HY},view}}
+return{viz,vizDrawn,shade,size,arena,push,drag,flow,put,light,wire,frame,toWorld,toScreen,get w(){return HX},get h(){return HY},view}}
