@@ -60,9 +60,9 @@ else if(shown===0&&age>25000)look(3)}
 async function ready(t){
 if(t===2){if(!worlds){const m=await import('./worlds.js');worlds=m.create(deep);worldNames=m.names;world=any(worldNames.length)-1}}
 else if(t===3){if(!brot){const m=await import('./fractal.js');brot=m.create(dive);place=brot.name}}
-else if(!viz){if(!window.butterchurn)await script(LIBS[0]);if(!window.butterchurnPresets)await script(LIBS[1]);
-if(!flat.getContext('webgl2'))throw 0;looks=lib('butterchurnPresets').getPresets();names=Object.keys(looks);
-viz=lib('butterchurn').createVisualizer(ctx,flat,{width:800,height:600});viz.connectAudio(src);more()}
+else if(!viz){await libs();
+if(!flat.getContext('webgl2'))throw 0;
+viz=lib('butterchurn').createVisualizer(ctx,flat,{width:800,height:600});viz.connectAudio(src)}
 size()}
 // Switch type. If one can't load, the other takes over
 async function use(t){
@@ -80,11 +80,21 @@ if(picked!==media.currentSrc||shown<0)await surprise();
 box.classList.add('open');document.body.style.overflow='hidden';size();cancelAnimationFrame(frame);frame=requestAnimationFrame(draw);wake();playB.focus({preventScroll:true});playB.blur()
 }catch{msg.textContent='The visualizer couldn’t start in this browser. The songs still play as usual.'}
 open.textContent='Visualizer';loading=false;sync()}
+async function libs(){if(!window.butterchurn)await script(LIBS[0]);if(!window.butterchurnPresets)await script(LIBS[1]);if(!looks){looks={...lib('butterchurnPresets').getPresets()};names=Object.keys(looks);more()}}
 async function more(){for(const g of MORE)try{await script('butterchurn-presets@2.4.7/lib/'+g+'.min.js');Object.assign(looks,lib(g).getPresets());names=Object.keys(looks)}catch{}}
 function close(){cancelAnimationFrame(frame);clearTimeout(idle);box.classList.remove('open');document.body.style.overflow='';if(document.fullscreenElement)document.exitFullscreen();open.focus()}
 open.title='Contains flashing lights';
 const note=make('p',{textContent:'The visualizer has flashing lights.'});note.style.cssText='font-size:15px;margin-top:10px;color:#d9c6d2';$('keys').after(note);
 flat.onclick=deep.onclick=dive.onclick=()=>{look(1.5);wake()};box.onpointermove=wake;
 deep.after(dive);addEventListener('resize',size);addEventListener('keydown',e=>{if(!isOpen()||back)return;wake();if(e.key==='Escape')close()});
-for(const e of['play','pause','loadedmetadata'])media.addEventListener(e,sync); let back=false, load=0, slow=16, tick=0, began=0; function plug(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();src=ctx.createMediaElementSource(media);src.connect(ctx.destination);ear=ctx.createAnalyser();ear.fftSize=1024;ear.smoothingTimeConstant=.6;src.connect(ear)}ctx.resume()} function due(ms){const gap=ms-tick;tick=ms;if(gap<250)slow+=(gap-slow)*.03;if(slow>28&&ms-began>2500&&load<2){load++;slow=16;began=ms;size()}return ms-last>=[26,44,90][load]} window.visuals={lag:()=>ctx?Math.min(.5,ctx.outputLatency||ctx.baseLatency||0):0,next:()=>use((type+1)%TYPES).catch(()=>{}),async start(){if(loading)throw 0;loading=back=true;try{plug();await surprise();box.classList.add('open','back');size();cancelAnimationFrame(frame);slow=16;began=performance.now();frame=requestAnimationFrame(draw)}catch(e){back=false;throw e}finally{loading=false}},stop(){if(!back)return;back=false;cancelAnimationFrame(frame);clearTimeout(idle);box.classList.remove('open','back')}};
+for(const e of['play','pause','loadedmetadata'])media.addEventListener(e,sync); let back=false, load=0, slow=16, tick=0, began=0; function plug(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();src=ctx.createMediaElementSource(media);src.connect(ctx.destination);ear=ctx.createAnalyser();ear.fftSize=1024;ear.smoothingTimeConstant=.6;src.connect(ear)}ctx.resume()} function due(ms){const gap=ms-tick;tick=ms;if(gap<250)slow+=(gap-slow)*.03;if(slow>28&&ms-began>2500&&load<2){load++;slow=16;began=ms;size()}return ms-last>=[26,44,90][load]} // Swarm paints this one onto its arena floor. It hears the song, but Swarm says when to draw and when to change
+// Looks that came out too dark, too white, flat, strobing or slow when every one was measured with a real song
+const SKIP=new Set('01b4 04a4 054l 06ef 07gg 09em 0ooj 1ebl 228g 28ai 2llq 37aa 3afv 3i1n 3m0b 4dh7 4egz 4zfz 5j6v 5kr1 5kxt 626x 65j9 6hax 6upb 73ko 7cd9 7em0 7vgd 81cl 867d 89my 89xe 8cbf 8ekp 8on1 9c4d 9i4e 9lwz 9mlf 9rmn 9xj4 a35w aka2 aoui aow5 aq4d bb7f bi4m btzw c312 c3ny cep7 d03q d29c d6j7 dc8e dhpi dk9q drxw du4b dyfu e9dw ecrx ezyu f8c4 gdx3 gmdm gqvb hgiv hpf0 hrsn hxaj i4on iod2 j0xj jq50 jxqt kksi knue kqtc krk1 kwjs kz2z l9xh lnjz lpdd lyfr mf3g mhii mmhp mtjv mwxv n378 nis1 nqwo ntc6 ok9x opsy osfw p1w9 pjal q1pw q791 qa53 qix3 qphz s2ms s5we sjpq sym1 tm90 tr6n ttow u31b u3n1 umyp uxvk vocn vqyx w7zx wcqs whzl wqry wrv6 x84s xcv9 xf10 xi0n xmhc xo5x xrxr xuvr ysnz yuhn yvwt ywxt zccj'.split(' ')), tag=n=>{let v=7;for(let i=0;i<n.length;i++)v=(Math.imul(v,31)+n.charCodeAt(i))>>>0;return(v%1679616).toString(36).padStart(4,'0')};
+async function floor(w,h){plug();await libs();const c=make('canvas',{width:w,height:h}), eye=make('canvas',{width:8,height:8}).getContext('2d',{willReadFrequently:true});if(!c.getContext('webgl2'))throw 0;
+const v=lib('butterchurn').createVisualizer(ctx,c,{width:w,height:h,pixelRatio:1,textureRatio:1});v.connectAudio(src);
+return{canvas:c,size(a,b){if(c.width===a&&c.height===b)return;c.width=a;c.height=b;v.setRendererSize(a,b)},look(blend=0){let n;do n=names[any(names.length)];while(SKIP.has(tag(n))||n===was);was=n;v.loadPreset(looks[n],blend)},draw(){v.render()},
+// How bright the picture is, 0 to 1. Only right after draw
+glow(){eye.drawImage(c,0,0,8,8);const d=eye.getImageData(0,0,8,8).data;let s=0;for(let i=0;i<256;i+=4)s+=Math.max(d[i],d[i+1],d[i+2]);return s/64/255}}}
+let was='';
+window.visuals={floor,lag:()=>ctx?Math.min(.5,ctx.outputLatency||ctx.baseLatency||0):0,next:()=>use((type+1)%TYPES).catch(()=>{}),async start(){if(loading)throw 0;loading=back=true;try{plug();await surprise();box.classList.add('open','back');size();cancelAnimationFrame(frame);slow=16;began=performance.now();frame=requestAnimationFrame(draw)}catch(e){back=false;throw e}finally{loading=false}},stop(){if(!back)return;back=false;cancelAnimationFrame(frame);clearTimeout(idle);box.classList.remove('open','back')}};
 }
