@@ -40,5 +40,5 @@ const bars=[];const lo=smooth(flux[0],6);let top=0;for(const v of lo)top=Math.ma
 const each=[], vol=[];for(let j=0;j<beats.length;j++){const a=beats[j], b=Math.max(a+1,Math.min(n,beats[j+1]??a+per)), v=new Float32Array(DIM);let l=0;for(let i=a;i<b;i++){l+=loud[i];for(let k=0;k<DIM;k++)v[k]+=feel[i*DIM+k]}
 let top=1e-6;for(let k=14;k<DIM;k++)top=Math.max(top,v[k]);for(let k=0;k<14;k++)v[k]=Math.log1p(v[k]/(b-a));for(let k=14;k<DIM;k++)v[k]/=top;each.push(v);vol.push(Math.log1p(l/(b-a)))}
 const out={feel:each,vol,slots,beats:beats.map(x=>(x*HOP+FFT*.5)/RATE),bars,step:8/FPS,bpm:FPS*60/per};heard.set(url,out);return out}
-document.body.append(Object.assign(document.createElement('script'),{src:'arcade.js?v=3'}));
+document.body.append(Object.assign(document.createElement('script'),{src:'arcade.js?v=4'}));
 }
