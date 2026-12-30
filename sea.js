@@ -76,6 +76,6 @@ else if(k<5.5){a=1.-smoothstep(1.-w,1.,r);c=mix(mix(clamp(q.rgb,0.,1.)*.95,vec3(
 else{a=1.-smoothstep(1.-w,1.,r);float e=max(1.-smoothstep(.02,.1,abs(r-.58)),step(max(abs(v.x),abs(v.y)*.4),.12)*step(r,.4));c=mix(vec3(.98,.76,.2),vec3(.35,.19,.06),max(smoothstep(.78-w,.78,r),e*.6));}
 a=min(1.,a*q.a);gl_FragColor=vec4(c*a,a);}`;
 // The last pass keeps the paper as it is
-export const last=`uniform sampler2D a;uniform float t,split;uniform vec3 flash;uniform vec2 res;float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+export const last=`uniform sampler2D a;uniform float t,split;uniform vec3 flash,rim;uniform vec2 res;float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 void main(){vec2 d=v-.5;float r=dot(d,d);vec2 o=d*(split*(.4+r*3.));vec3 k=split>.0005?vec3(texture2D(a,v+o).r,texture2D(a,v).g,texture2D(a,v-o).b):texture2D(a,v).rgb;
-k=mix(k,vec3(1.,.97,.9),clamp(max(flash.r,max(flash.g,flash.b)),0.,.8));k*=mix(vec3(1.),vec3(.66,.5,.36),smoothstep(.24,.7,r)*.6);float n=hs(floor(v*res/1.5)+floor(t*8.));gl_FragColor=vec4(k+(n-.5)*.03,1.);}`;
+k=mix(k,vec3(1.,.97,.9),clamp(max(flash.r,max(flash.g,flash.b)),0.,.8));k*=mix(vec3(1.),rim,smoothstep(.24,.7,r)*.6);float n=hs(floor(v*res/1.5)+floor(t*8.));gl_FragColor=vec4(k+(n-.5)*.03,1.);}`;
