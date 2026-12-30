@@ -6,6 +6,7 @@ const bar=(x,y,w,h)=>[[x+w,y+h],[x-w,y+h],[x-w,y-h],[x+w,y-h]];
 const both=p=>[...p,...p.filter(q=>q[1]).reverse().map(([x,y])=>[x,-y])], tall=p=>[...p,...p.filter(q=>q[0]).reverse().map(([x,y])=>[-x,y])];
 const moon=(r,cut,off,a=0,x=0,y=0)=>{const o=[],n=14,A=.95;for(let i=0;i<=n;i++){const q=A+(TAU-2*A)*i/n;o.push([cos(q)*r,sin(q)*r])}const e=o[n],s=Math.atan2(e[1],e[0]-off),R=Math.hypot(e[0]-off,e[1]);for(let i=1;i<n;i++){const q=s-(TAU+2*s)*i/n;o.push([off+cos(q)*R*cut,sin(q)*R*cut])}return o.map(([u,v])=>[x+u*cos(a)-v*sin(a),y+u*sin(a)+v*cos(a)])};
 // Paints: 0 the creature's own color, 2 3 4 the world's own materials. Moving things face right, standing things stand up
+export {TAU,PI,gon,bar,both,tall,moon,HEAD,FRONT,EDGE};
 const OWN=0,A=2,B=3,C=4;
 
 const HEAD=`uniform float night,loud,bp,tk,prog;float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
