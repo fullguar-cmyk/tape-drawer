@@ -1,7 +1,9 @@
 // Swarm: a two-thumb shooter. The game sets how hard it gets, the same for every song. The song sets when things land, which creatures come and how it looks
 // Dash, stick and formation ideas follow Neon Surge (MIT, (c) 2026 nnnnnnnnnke). swarmfx.js draws it
-import {create as picture,rgb} from './swarmfx.js?v=3';
-import {compose,dice,SHAPES} from './plan.js?v=3';
+import {create as picture,rgb} from './swarmfx.js?v=4';
+import {compose,dice,SHAPES} from './plan.js?v=4';
+import {REALMS} from './atlas.js?v=4';
+import {moves} from './moves.js?v=4';
 // Song worlds are in realms.js and the sea chart is in sea.js
 const {sin,cos,min,max,abs,sqrt,exp,floor,ceil,round,random,hypot,atan2,PI}=Math, TAU=PI*2, clamp=(v,a=0,b=1)=>max(a,min(b,v)), rand=(a,b)=>a+random()*(b-a), pick=a=>a[floor(random()*a.length)];
 const turn=(a,b,k)=>{let d=(b-a)%TAU;if(d>PI)d-=TAU;if(d<-PI)d+=TAU;return a+d*k};
@@ -40,6 +42,8 @@ moth:[3,PALE,1,1,10,1.8,100,[2,5],27,'',[1300,.12,1700]],grave:[0,MINT,1.45,3,9,
 drift:[0,ICE,1.1,1,7.5,2,120,[2,4],36,'',[240,.25,120]],ball:[1,ICE,1,3,8,2.4,120,[1,3],18,'',[120,.3,70]],
 saucer:[3,MINT,1.15,1,9.5,2,120,[2,4],36,'',[600,.4,1200]],scare:[1,ORANGE,1.15,3,9.5,2.4,120,[1,3],18,'',[160,.3,210]],
 hand:[1,ORANGE,.95,1,2.6,2,120,[2,4],36,'',[1100,.05,700]],hour:[2,EMBER,1.1,2,7.6,1.8,100,[2,5],27,'',[520,.2,390]]});
+// The other worlds list their own creatures, and each takes its cost, hits and points from the one it stands in for
+const OWN={};for(const w of Object.values(REALMS))for(const[k,o]of Object.entries(w.kinds||{})){const b=K[o.base],h=[...k].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,7),f=[70,110,170,260,420,640,980,1500][h%8];K[k]=[b[0],o.col,o.size,b[3],o.v,b[5],b[6],b[7],b[8],'',[f,.08+(h>>>4)%5*.05,f*[.6,.8,1.25,1.6][(h>>>8)%4]]];OWN[k]=o}
 const nice=k=>k[0].toUpperCase()+k.slice(1);
 export const KINDS=NAMES.length;
 export async function create(canvas,g,api){
@@ -173,6 +177,9 @@ scare(e,dt,x,y){const seen=cos(atan2(-y,-x)-A.p.a)>.8;e.st=seen?1:0;move(e,seen?
 hand(e,dt,x,y){move(e,x*e.v,y*e.v,2,dt);if(e.to==null)e.to=e.a=floor(own(e,0,12))*PI/6;if(A.tick&&e.t>(e.st||.5)){e.st=e.t+.42;e.to+=(e.seed>50?1:-1)*PI/6}e.a+=(e.to-e.a)*(1-exp(-16*dt));if(e.t>1&&line(e.x+cos(e.a),e.y+sin(e.a),e.x+cos(e.a)*6,e.y+sin(e.a)*6)<.5)hurt()},
 hour(e,dt,x,y){const w=sin(e.t*2.6+e.seed)*.6;move(e,(x-y*w)*e.v,(y+x*w)*e.v,3,dt);e.a=sin(e.t*5+e.seed)*.22;e.m-=dt;if(e.m<0||!e.was){e.m=.1;(e.was??=[]).push([e.x,e.y]);if(e.was.length>13)e.was.shift()}},
 refrain(e,dt,x,y){const w=sin(e.t*2+e.seed)*.6;move(e,(x-y*w)*e.v,(y+x*w)*e.v,2.6,dt);e.a=turn(e.a,atan2(y,x),1-exp(-5*dt))}};
+// Each song's own creatures: how they move, then how they hold themselves
+const MOVES=moves({S:()=>A,move,turn,own,birth,fx,shoot:(...q)=>shoot(...q),ring:(...q)=>ring(...q),spark:(...q)=>spark(...q),trail:()=>trail,gone:e=>{e.gone=true}});
+for(const[k,o]of Object.entries(OWN)){const go=MOVES[o.mv]||ACT[o.mv], steer=/^(drive|left|quill|snap)$/.test(o.mv);ACT[k]=(e,dt,x,y,d)=>{go(e,dt,x,y,d);if(steer)return;if(o.pose==='up')e.a=sin(e.t*4+e.seed)*.13;else if(o.pose==='spin')e.a+=dt*(e.seed>50?2.2:-2.2);else if(o.pose==='aim')e.a=turn(e.a,atan2(y,x),1-exp(-7*dt));else if(hypot(e.vx,e.vy)>1)e.a=turn(e.a,atan2(e.vy,e.vx),1-exp(-9*dt))}}
 // How far you are from a chain or a blade
 const line=(x,y,X,Y)=>{const p=A.p,dx=X-x,dy=Y-y,k=clamp(((p.x-x)*dx+(p.y-y)*dy)/(dx*dx+dy*dy||1));return hypot(x+dx*k-p.x,y+dy*k-p.y)}, haunt=e=>{for(const s of[-1,1])birth('grave',e.x+s,e.y,{s:.25,r:.9,hp:1,v:8.5,kid:true,z:(e.z+s*77)>>>0,vx:s*12,vy:0})};
 function die(e,o={}){if(e.gone)return;e.gone=true;const d=e.d,c=d[1],p=A.p,big=min(3,.7+e.r*.55);spark(e.x,e.y,c,round(9+big*9),.7+big*.25);ring(e.x,e.y,c,2+big*2);fx.push(e.x,e.y,2.2+big,16+big*13,c,.7+big*.3);jolt(.03+big*.035);api.pop(big,d[0]);
@@ -285,7 +292,7 @@ function draw(dt){const p=A.p,b=A.beat,crowd=clamp(A.foes.length/80);spool(dt);i
 const look=fx.skin, sea=look?.light, own_=look?.swap;if(filmOn||look){for(const e of A.foes){if(e.s>.75)continue;fx.shade(e.x,e.y,e.r*e.q*3.1+.9,.95);if(e.body)for(const z of e.body)fx.shade(z[0],z[1],2,.6)}for(const q of A.bad)fx.shade(q.x,q.y,2.2,.95);for(const n of A.notes)fx.shade(n.x,n.y,1.3,.8);fx.shade(p.x,p.y,3.4,.75);if(A.boss)fx.shade(A.boss.x,A.boss.y,A.boss.r*2,.8)}
 for(const n of A.notes){const f=n.l>3.8?.35+.65*(sin(n.l*22)>0):1;fx.light(n.x,n.y+sin(A.T*3+n.s)*.12,sin(A.T*4+n.s)*.18,sea?.5:.62,sea?.5:.62,MINT,1.15*f,sea?6:4)}
 for(const q of A.burns)fx.light(q.x,q.y,0,q.r?1:1.5,q.r?1:1.5,HOT,.75*min(1,(4.6-q.l)*1.4)*(.7+.3*sin(q.l*17+q.x)),0);for(const m of A.marks)fx.light(m.x,m.y,0,2.4-m.l,2.4-m.l,PINK,.9,2);
-for(const e of A.foes){if(e.s>.75)continue;const o=tint(e), c=e.hit>.05?o.map(v=>v+(1.4-v)*e.hit):o, q=e.s>0?1-e.s/.75:1, s=e.r*e.q*(e.s>0?1.7-.7*q:1)*(1+b*.07), see=e.see!=null?min(1,e.see):1;if(e.s>0){fx.light(e.x,e.y,0,e.r*(3.2-2*q),e.r*(3.2-2*q),c,.7*q,2);fx.put(body(e),e.x,e.y,own_?e.k in{grave:1,drift:1,scare:1,hour:1}?0:e.a:look?way(e):e.a,s,c,q*.8);continue}
+for(const e of A.foes){if(e.s>.75)continue;const o=tint(e), c=e.hit>.05?o.map(v=>v+(1.4-v)*e.hit):o, q=e.s>0?1-e.s/.75:1, s=e.r*e.q*(e.s>0?1.7-.7*q:1)*(1+b*.07), see=e.see!=null?min(1,e.see):1;if(e.s>0){fx.light(e.x,e.y,0,e.r*(3.2-2*q),e.r*(3.2-2*q),c,.7*q,2);fx.put(body(e),e.x,e.y,own_?e.k in{grave:1,drift:1,scare:1,hour:1}||look.up?.has(e.k)?0:e.a:look?way(e):e.a,s,c,q*.8);continue}
 if(own_)extra(e,c);
 if(e.body)e.body.forEach((z,i)=>fx.put('link',z[0],z[1],e.a,.95-i*.045,c,.8));fx.put(body(e),e.x,e.y,way(e),s,c,see<1?see:1+e.hit*.8+b*.12);if(e.safe>0)fx.light(e.x,e.y,0,e.r*1.6,e.r*1.6,WHITE,.8,2);if(e.k==='sub'&&e.st)fx.light(e.x,e.y,0,4+e.fed*.2,4+e.fed*.2,c,.5+b*.3,0);if(e.k==='throb')fx.light(e.x,e.y,0,s*1.5,s*1.5,c,b*.6,2)}
 // Before a big part, the sides it comes from light up
